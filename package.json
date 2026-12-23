@@ -1,0 +1,21 @@
+{
+  "name": "mycalendar",
+  "version": "1.0.0",
+  "description": "Planejador e comparador de rotinas estilo Google Calendar para home lab, com templates de dia arrastáveis, exportação em PDF e API REST com sync em tempo real.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "calendar",
+    "routine",
+    "homelab",
+    "self-hosted",
+    "time-blocking",
+    "nodejs"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

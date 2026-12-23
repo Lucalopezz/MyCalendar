@@ -1,0 +1,10 @@
+# Dados pessoais gerados em execução (o servidor copia data/routines.example.json na primeira execução)
+data/routines.json
+data/routines.json.*.tmp
+data/backups/
+
+# Ambiente e editor
+.env
+.DS_Store
+*.log
+node_modules/
