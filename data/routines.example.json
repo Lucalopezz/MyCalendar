@@ -1,0 +1,828 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-23T14:45:00.000Z",
+  "settings": {
+    "startHour": 5,
+    "endHour": 23,
+    "wakeTime": "05:40",
+    "sleepTime": "22:00",
+    "snapMinutes": 10,
+    "hourHeight": 58
+  },
+  "categories": [
+    { "id": "treino", "name": "Academia / Treino", "color": "#0b8043" },
+    { "id": "cardio", "name": "Cardio / Corrida", "color": "#00897b" },
+    { "id": "faculdade", "name": "Faculdade", "color": "#1a73e8" },
+    { "id": "estagio", "name": "Estágio / Trabalho", "color": "#7c3aed" },
+    { "id": "alimentacao", "name": "Refeições & Marmitas", "color": "#e67c00" },
+    { "id": "deslocamento", "name": "Deslocamento", "color": "#5f6368" },
+    { "id": "estudo", "name": "Estudo", "color": "#00838f" },
+    { "id": "saude", "name": "Saúde / Psicólogo", "color": "#d81b60" },
+    { "id": "pessoal", "name": "Pessoal / Rotina", "color": "#3f51b5" },
+    { "id": "descanso", "name": "Descanso / Lazer", "color": "#2e7d32" }
+  ],
+  "routines": [
+    {
+      "id": "rt_padrao",
+      "name": "Dia de Treino",
+      "subtitle": "Academia + Faculdade + Estágio",
+      "color": "#1a73e8",
+      "visible": true,
+      "blocks": [
+        {
+          "id": "blk_p1",
+          "title": "Acordar & Academia",
+          "start": "05:40",
+          "end": "07:00",
+          "categoryId": "treino",
+          "notes": "Acordar ~05:40, ir para a academia e chegar em casa às 07:00",
+          "optional": false
+        },
+        {
+          "id": "blk_p2",
+          "title": "Café da manhã & Banho rápido",
+          "start": "07:00",
+          "end": "07:40",
+          "categoryId": "pessoal",
+          "notes": "Café da manhã, banho rápido e saída para a faculdade",
+          "optional": false
+        },
+        {
+          "id": "blk_p3",
+          "title": "Deslocamento → Faculdade",
+          "start": "07:40",
+          "end": "08:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_p4",
+          "title": "Faculdade",
+          "start": "08:00",
+          "end": "11:30",
+          "categoryId": "faculdade",
+          "notes": "Aulas da manhã — saída às 11:30",
+          "optional": false
+        },
+        {
+          "id": "blk_p5",
+          "title": "Deslocamento → Estágio",
+          "start": "11:30",
+          "end": "12:00",
+          "categoryId": "deslocamento",
+          "notes": "Sair da faculdade 11:30 e chegar no estágio às 12:00",
+          "optional": false
+        },
+        {
+          "id": "blk_p6",
+          "title": "Almoço no Estágio",
+          "start": "12:00",
+          "end": "12:40",
+          "categoryId": "alimentacao",
+          "notes": "Almoçar por lá e já começar o expediente",
+          "optional": false
+        },
+        {
+          "id": "blk_p7",
+          "title": "Estágio (Turno 1)",
+          "start": "12:40",
+          "end": "15:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_p8",
+          "title": "Café da tarde",
+          "start": "15:00",
+          "end": "15:20",
+          "categoryId": "alimentacao",
+          "notes": "Pausa rápida pro café às 15h",
+          "optional": false
+        },
+        {
+          "id": "blk_p9",
+          "title": "Estágio (Turno 2)",
+          "start": "15:20",
+          "end": "18:00",
+          "categoryId": "estagio",
+          "notes": "Fim do expediente às 18:00",
+          "optional": false
+        },
+        {
+          "id": "blk_p10",
+          "title": "Volta para casa",
+          "start": "18:00",
+          "end": "18:30",
+          "categoryId": "deslocamento",
+          "notes": "Chegada em casa às 18:30",
+          "optional": false
+        },
+        {
+          "id": "blk_p11",
+          "title": "Preparar comidas do próximo dia",
+          "start": "18:30",
+          "end": "19:30",
+          "categoryId": "alimentacao",
+          "notes": "Preparar marmitas e refeições do dia seguinte + jantar",
+          "optional": false
+        },
+        {
+          "id": "blk_p12",
+          "title": "Estudar (Semana de prova)",
+          "start": "19:30",
+          "end": "21:00",
+          "categoryId": "estudo",
+          "notes": "Opcional — em semanas sem prova vira tempo livre/lazer",
+          "optional": true
+        },
+        {
+          "id": "blk_p13",
+          "title": "Descanso & Dormir (~22h)",
+          "start": "21:00",
+          "end": "22:00",
+          "categoryId": "descanso",
+          "notes": "Desacelerar e ir dormir perto das 22:00",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "rt_cardio",
+      "name": "Dia de Cardio",
+      "subtitle": "Corrida / Cardio + Faculdade + Estágio",
+      "color": "#00897b",
+      "visible": true,
+      "blocks": [
+        {
+          "id": "blk_c1",
+          "title": "Acordar & Cardio / Corrida",
+          "start": "05:40",
+          "end": "06:50",
+          "categoryId": "cardio",
+          "notes": "Treino aeróbico matinal (corrida, bike ou esteira)",
+          "optional": false
+        },
+        {
+          "id": "blk_c2",
+          "title": "Café da manhã & Banho",
+          "start": "06:50",
+          "end": "07:40",
+          "categoryId": "pessoal",
+          "notes": "Banho + café reforçado",
+          "optional": false
+        },
+        {
+          "id": "blk_c3",
+          "title": "Deslocamento → Faculdade",
+          "start": "07:40",
+          "end": "08:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c4",
+          "title": "Faculdade",
+          "start": "08:00",
+          "end": "11:30",
+          "categoryId": "faculdade",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c5",
+          "title": "Deslocamento → Estágio",
+          "start": "11:30",
+          "end": "12:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c6",
+          "title": "Almoço no Estágio",
+          "start": "12:00",
+          "end": "12:40",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c7",
+          "title": "Estágio (Turno 1)",
+          "start": "12:40",
+          "end": "15:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c8",
+          "title": "Café da tarde",
+          "start": "15:00",
+          "end": "15:20",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c9",
+          "title": "Estágio (Turno 2)",
+          "start": "15:20",
+          "end": "18:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c10",
+          "title": "Volta para casa",
+          "start": "18:00",
+          "end": "18:30",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c11",
+          "title": "Preparar comidas do próximo dia",
+          "start": "18:30",
+          "end": "19:30",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_c12",
+          "title": "Estudar (Opcional) ou Lazer",
+          "start": "19:30",
+          "end": "21:00",
+          "categoryId": "estudo",
+          "notes": "",
+          "optional": true
+        },
+        {
+          "id": "blk_c13",
+          "title": "Descanso & Dormir (~22h)",
+          "start": "21:00",
+          "end": "22:00",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "rt_quarta_psico",
+      "name": "Quarta c/ Psicólogo",
+      "subtitle": "Quinzenal (semana sim, semana não)",
+      "color": "#d81b60",
+      "visible": true,
+      "blocks": [
+        {
+          "id": "blk_q1",
+          "title": "Acordar & Academia",
+          "start": "05:40",
+          "end": "07:00",
+          "categoryId": "treino",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q2",
+          "title": "Café da manhã & Banho rápido",
+          "start": "07:00",
+          "end": "07:40",
+          "categoryId": "pessoal",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q3",
+          "title": "Deslocamento → Faculdade",
+          "start": "07:40",
+          "end": "08:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q4",
+          "title": "Faculdade",
+          "start": "08:00",
+          "end": "11:30",
+          "categoryId": "faculdade",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q5",
+          "title": "Deslocamento → Estágio",
+          "start": "11:30",
+          "end": "12:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q6",
+          "title": "Almoço no Estágio",
+          "start": "12:00",
+          "end": "12:40",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q7",
+          "title": "Estágio (Turno 1)",
+          "start": "12:40",
+          "end": "15:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q8",
+          "title": "Café da tarde",
+          "start": "15:00",
+          "end": "15:20",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q9",
+          "title": "Estágio (Saída antecipada)",
+          "start": "15:20",
+          "end": "17:40",
+          "categoryId": "estagio",
+          "notes": "Pedir para sair um pouco mais cedo para chegar no psicólogo",
+          "optional": false
+        },
+        {
+          "id": "blk_q10",
+          "title": "Deslocamento → Psicólogo",
+          "start": "17:40",
+          "end": "18:30",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q11",
+          "title": "Psicólogo",
+          "start": "18:30",
+          "end": "19:30",
+          "categoryId": "saude",
+          "notes": "Quarta-feira, semana sim, semana não (18:30–19:30)",
+          "optional": false
+        },
+        {
+          "id": "blk_q12",
+          "title": "Volta para casa",
+          "start": "19:30",
+          "end": "20:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_q13",
+          "title": "Preparar comidas do próximo dia",
+          "start": "20:00",
+          "end": "21:00",
+          "categoryId": "alimentacao",
+          "notes": "Jantar + marmitas do próximo dia",
+          "optional": false
+        },
+        {
+          "id": "blk_q14",
+          "title": "Descanso & Dormir (~22h)",
+          "start": "21:00",
+          "end": "22:00",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "rt_descanso",
+      "name": "Dia de Descanso",
+      "subtitle": "Sem treino — +1h de sono",
+      "color": "#0b8043",
+      "visible": true,
+      "blocks": [
+        {
+          "id": "blk_d1",
+          "title": "Acordar, Café & Banho tranquilo",
+          "start": "06:40",
+          "end": "07:40",
+          "categoryId": "pessoal",
+          "notes": "Dia de descanso do treino — acordar 1h mais tarde",
+          "optional": false
+        },
+        {
+          "id": "blk_d2",
+          "title": "Deslocamento → Faculdade",
+          "start": "07:40",
+          "end": "08:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d3",
+          "title": "Faculdade",
+          "start": "08:00",
+          "end": "11:30",
+          "categoryId": "faculdade",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d4",
+          "title": "Deslocamento → Estágio",
+          "start": "11:30",
+          "end": "12:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d5",
+          "title": "Almoço no Estágio",
+          "start": "12:00",
+          "end": "12:40",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d6",
+          "title": "Estágio (Turno 1)",
+          "start": "12:40",
+          "end": "15:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d7",
+          "title": "Café da tarde",
+          "start": "15:00",
+          "end": "15:20",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d8",
+          "title": "Estágio (Turno 2)",
+          "start": "15:20",
+          "end": "18:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d9",
+          "title": "Volta para casa",
+          "start": "18:00",
+          "end": "18:30",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d10",
+          "title": "Preparar comidas do próximo dia",
+          "start": "18:30",
+          "end": "19:30",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_d11",
+          "title": "Estudar (Opcional) ou Lazer",
+          "start": "19:30",
+          "end": "21:00",
+          "categoryId": "estudo",
+          "notes": "Opcional conforme demandas da faculdade",
+          "optional": true
+        },
+        {
+          "id": "blk_d12",
+          "title": "Descanso & Dormir (~22h)",
+          "start": "21:00",
+          "end": "22:00",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "rt_sem_faculdade",
+      "name": "Falta da Faculdade",
+      "subtitle": "Manhã livre antes do estágio",
+      "color": "#00838f",
+      "visible": false,
+      "blocks": [
+        {
+          "id": "blk_sf1",
+          "title": "Acordar & Academia",
+          "start": "06:00",
+          "end": "07:20",
+          "categoryId": "treino",
+          "notes": "Ritmo mais tranquilo sem aula de manhã",
+          "optional": false
+        },
+        {
+          "id": "blk_sf2",
+          "title": "Café da manhã & Banho",
+          "start": "07:20",
+          "end": "08:10",
+          "categoryId": "pessoal",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf3",
+          "title": "Estudo focado / Projetos",
+          "start": "08:30",
+          "end": "10:30",
+          "categoryId": "estudo",
+          "notes": "Janela de 2h para adiantar matérias ou projetos",
+          "optional": false
+        },
+        {
+          "id": "blk_sf4",
+          "title": "Tempo livre / Organização",
+          "start": "10:30",
+          "end": "11:30",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf5",
+          "title": "Deslocamento → Estágio",
+          "start": "11:30",
+          "end": "12:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf6",
+          "title": "Almoço no Estágio",
+          "start": "12:00",
+          "end": "12:40",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf7",
+          "title": "Estágio (Turno 1)",
+          "start": "12:40",
+          "end": "15:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf8",
+          "title": "Café da tarde",
+          "start": "15:00",
+          "end": "15:20",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf9",
+          "title": "Estágio (Turno 2)",
+          "start": "15:20",
+          "end": "18:00",
+          "categoryId": "estagio",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf10",
+          "title": "Volta para casa",
+          "start": "18:00",
+          "end": "18:30",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf11",
+          "title": "Preparar comidas do próximo dia",
+          "start": "18:30",
+          "end": "19:30",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_sf12",
+          "title": "Lazer & Dormir (~22h)",
+          "start": "19:30",
+          "end": "22:00",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "rt_sem_estagio",
+      "name": "Falta do Serviço",
+      "subtitle": "Faculdade + Tarde livre",
+      "color": "#e67c00",
+      "visible": false,
+      "blocks": [
+        {
+          "id": "blk_se1",
+          "title": "Acordar & Academia",
+          "start": "05:40",
+          "end": "07:00",
+          "categoryId": "treino",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_se2",
+          "title": "Café da manhã & Banho",
+          "start": "07:00",
+          "end": "07:40",
+          "categoryId": "pessoal",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_se3",
+          "title": "Deslocamento → Faculdade",
+          "start": "07:40",
+          "end": "08:00",
+          "categoryId": "deslocamento",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_se4",
+          "title": "Faculdade",
+          "start": "08:00",
+          "end": "11:30",
+          "categoryId": "faculdade",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_se5",
+          "title": "Volta para casa & Almoço",
+          "start": "11:30",
+          "end": "13:00",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_se6",
+          "title": "Estudo / Projetos pessoais",
+          "start": "13:30",
+          "end": "16:00",
+          "categoryId": "estudo",
+          "notes": "Aproveitar tarde livre para adiantar entregas",
+          "optional": true
+        },
+        {
+          "id": "blk_se7",
+          "title": "Lazer / Descanso",
+          "start": "16:00",
+          "end": "18:30",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_se8",
+          "title": "Preparar comidas do próximo dia",
+          "start": "18:30",
+          "end": "19:30",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_se9",
+          "title": "Relaxar & Dormir (~22h)",
+          "start": "19:30",
+          "end": "22:00",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        }
+      ]
+    },
+    {
+      "id": "rt_fds",
+      "name": "Fim de Semana",
+      "subtitle": "Sábado / Domingo flexível",
+      "color": "#7c3aed",
+      "visible": false,
+      "blocks": [
+        {
+          "id": "blk_f1",
+          "title": "Acordar & Café tranquilo",
+          "start": "07:30",
+          "end": "08:30",
+          "categoryId": "pessoal",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_f2",
+          "title": "Treino / Cardio",
+          "start": "09:00",
+          "end": "10:30",
+          "categoryId": "treino",
+          "notes": "",
+          "optional": true
+        },
+        {
+          "id": "blk_f3",
+          "title": "Estudar / Projetos pessoais",
+          "start": "10:30",
+          "end": "12:30",
+          "categoryId": "estudo",
+          "notes": "Opcional em semanas de prova",
+          "optional": true
+        },
+        {
+          "id": "blk_f4",
+          "title": "Almoço",
+          "start": "12:30",
+          "end": "14:00",
+          "categoryId": "alimentacao",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_f5",
+          "title": "Lazer / Descanso",
+          "start": "14:00",
+          "end": "18:30",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        },
+        {
+          "id": "blk_f6",
+          "title": "Preparar marmitas da semana",
+          "start": "18:30",
+          "end": "20:00",
+          "categoryId": "alimentacao",
+          "notes": "Domingo à noite",
+          "optional": true
+        },
+        {
+          "id": "blk_f7",
+          "title": "Relaxar & Dormir",
+          "start": "20:00",
+          "end": "22:00",
+          "categoryId": "descanso",
+          "notes": "",
+          "optional": false
+        }
+      ]
+    }
+  ],
+  "taskBank": [
+    { "id": "tsk_1", "title": "Estudar (Bloco 1h)", "duration": 60, "categoryId": "estudo", "notes": "", "optional": true },
+    { "id": "tsk_2", "title": "Estudar (Bloco 2h)", "duration": 120, "categoryId": "estudo", "notes": "Semana de prova", "optional": true },
+    { "id": "tsk_3", "title": "Academia / Treino", "duration": 80, "categoryId": "treino", "notes": "", "optional": false },
+    { "id": "tsk_4", "title": "Cardio / Corrida", "duration": 60, "categoryId": "cardio", "notes": "", "optional": false },
+    { "id": "tsk_5", "title": "Preparar marmitas", "duration": 60, "categoryId": "alimentacao", "notes": "", "optional": false },
+    { "id": "tsk_6", "title": "Psicólogo", "duration": 60, "categoryId": "saude", "notes": "", "optional": false },
+    { "id": "tsk_7", "title": "Projeto pessoal", "duration": 90, "categoryId": "estudo", "notes": "", "optional": true },
+    { "id": "tsk_8", "title": "Descanso / Lazer", "duration": 60, "categoryId": "descanso", "notes": "", "optional": false }
+  ],
+  "weekPlan": {
+    "seg": "rt_padrao",
+    "ter": "rt_cardio",
+    "qua": "rt_quarta_psico",
+    "qui": "rt_descanso",
+    "sex": "rt_padrao",
+    "sab": "rt_fds",
+    "dom": "rt_fds"
+  }
+}
