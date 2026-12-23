@@ -2,11 +2,31 @@
 
 Este documento registra a visão de evolução do projeto para o futuro. A ideia central é deixar de ser apenas um calendário de rotinas e evoluir para um **hub pessoal self-hosted** no home lab, conectando **Rotina (Calendário) + Treino + Dieta** em um único lugar.
 
-> **Status:** Ideias registradas para planejamento futuro. Antes de iniciar a implementação de cada módulo, os detalhes serão refinados em uma sessão interativa (`/grill-me`).
+> **Status:** Ideias registradas para planejamento futuro. Antes de iniciar a implementação de cada etapa, os detalhes serão refinados em uma sessão interativa (`/grill-me`).
 
 ---
 
-## 1. Renomear o Projeto e Repositório
+## 1. Refatoração de Arquitetura (Base para Escalar)
+
+Antes de adicionar os novos módulos (Treinos e Dieta), evoluir a estrutura atual (`server.js` único + JSON + Vanilla JS) para uma base modular, tipada e sustentável a longo prazo:
+
+- **Backend em TypeScript (sem framework pesado):**
+  - Manter a filosofia leve usando **Node.js + TypeScript** puro (API HTTP nativa sem frameworks pesados), porém organizado em módulos claros por domínio e responsabilidade:
+    - `src/routes/` — roteamento HTTP e SSE por módulo (`calendar`, `workouts`, `diet`)
+    - `src/controllers/` — validação de entrada/saída HTTP
+    - `src/services/` — regras de negócio (cálculo de volume muscular, macros, estatísticas de rotina, integração treino ↔ dieta)
+    - `src/repositories/` — acesso isolado ao banco de dados
+    - `src/shared/` — tipos TypeScript compartilhados entre backend e frontend
+- **Banco de Dados (sugestão principal: SQLite):**
+  - Substituir o `routines.json` único por um banco relacional de verdade para suportar relacionamentos complexos (*Exercício ↔ Grupamentos*, *Dieta → Refeições → Alimentos TACO*, *Dia da Semana → Rotina + Treino + Dieta*).
+  - **Recomendação para o home lab:** **SQLite** (arquivo único `.db`, zero container extra, baixíssimo consumo de RAM, backup trivial, suporte a migrations SQL e `FTS5` para busca instantânea na Tabela TACO).
+  - **Alternativa futura:** PostgreSQL (caso um dia queira multiusuário ou centralizar com outros serviços do servidor — a camada `repositories/` facilita essa troca).
+- **Frontend (sugestão: React + TypeScript + Vite):**
+  - Migrar a interface para **React + TypeScript** (gerando build estático servido pelo próprio backend Node), facilitando o gerenciamento de estado reativo das 3 abas, gráficos/barras de volume de treino, busca instantânea de alimentos da TACO e reuso de tipos com o backend.
+
+---
+
+## 2. Renomear o Projeto e Repositório
 
 - **Mudança de identidade:** renomear `MyCalendar` para um nome que represente o ecossistema completo (ex.: **Meu Espaço**, *MySpace*, *LifeHub* ou nome definitivo a escolher).
 - **Navegação por módulos (abas principais):**
@@ -16,7 +36,7 @@ Este documento registra a visão de evolução do projeto para o futuro. A ideia
 
 ---
 
-## 2. Módulo de Treinos (Planejamento e Volume)
+## 3. Módulo de Treinos (Planejamento e Volume)
 
 **Foco:** ferramenta de **planejamento e análise estrutural** de treinos — **não** tem como objetivo substituir apps de registro ao vivo na academia (como o Hevy). O foco é montar a ficha, comparar divisões e enxergar rapidamente como o volume está distribuído.
 
@@ -35,13 +55,13 @@ Este documento registra a visão de evolução do projeto para o futuro. A ideia
 
 ---
 
-## 3. Módulo de Dieta (Templates + Tabela TACO)
+## 4. Módulo de Dieta (Templates + Tabela TACO)
 
 **Foco:** montar, visualizar e comparar **estratégias alimentares** completas com precisão nutricional, sem depender de serviços externos pagos.
 
 ### Ideias principais
 - **Base de alimentos (Tabela TACO):**
-  - Integrar uma base local (JSON/SQLite) ou API da **Tabela TACO (UNICAMP)** rodando diretamente no servidor/home lab, garantindo busca instantânea e 100% offline.
+  - Importar a **Tabela TACO (UNICAMP)** diretamente para o banco de dados local (com busca instantânea `FTS5`), garantindo consultas rápidas e 100% offline no home lab.
   - Suporte a **alimentos/itens personalizados** que não estão na TACO (ex.: *Whey protein específico*, suplementos, receitas próprias e marmitas compostas).
 - **Múltiplos templates de dieta comparáveis:**
   - Exemplos de uso:
@@ -54,7 +74,7 @@ Este documento registra a visão de evolução do projeto para o futuro. A ideia
 
 ---
 
-## 4. Integração entre Calendário ↔ Treino ↔ Dieta
+## 5. Integração entre Calendário ↔ Treino ↔ Dieta
 
 O grande diferencial de reunir os três módulos no mesmo sistema é **conectar o horário do dia com o treino e a alimentação**:
 
@@ -68,16 +88,17 @@ O grande diferencial de reunir os três módulos no mesmo sistema é **conectar 
 - **Visão unificada do dia:**
   - Ao olhar para um dia da semana, enxergar os horários, qual treino acontece naquele dia e como as refeições se encaixam nas janelas livres (inclusive ajudando no bloco de *Preparar comidas do próximo dia*).
 - **Continuidade AI-friendly:**
-  - Manter todos os novos módulos expostos na **API REST** + armazenamento JSON/local legível com **SSE**, permitindo continuar criando/editando treinos, dietas e rotinas diretamente via chat.
+  - Manter todos os novos módulos expostos na **API REST** + **SSE**, permitindo continuar criando/editando rotinas, treinos e dietas diretamente via chat.
 
 ---
 
-## 5. Pontos para Definir na Próxima Fase (`/grill-me`)
+## 6. Pontos para Definir na Próxima Fase (`/grill-me`)
 
-Questões abertas para alinhar antes de codar os novos módulos:
+Questões abertas para alinhar antes de codar o refactor e os novos módulos:
 
-1. **Nome definitivo** do projeto, repositório e serviço no home lab.
-2. **Contagem de volume muscular:** como pontuar músculos secundários (ex.: `0.5` série por exercício composto ou apenas contagem direta no músculo primário).
-3. **Fonte da Tabela TACO:** baixar dataset aberto em JSON diretamente no repositório/servidor para zero dependência externa vs. consumir API.
-4. **Nível de acoplamento entre Dieta e Calendário:** vínculo manual por template de dia, vínculo por refeição ↔ bloco de horário, ou regras automáticas simples (ex.: "se treino = manhã, pós-treino = refeição X").
-5. **Ordem de implementação:** começar pelo módulo de **Treinos** ou pelo módulo de **Dieta** primeiro.
+1. **Banco de dados definitivo:** confirmar SQLite (nativo `node:sqlite` / `better-sqlite3`) vs. PostgreSQL (Docker).
+2. **Frontend definitivo:** confirmar React + TypeScript + Vite (servido como estático pelo próprio backend Node) e biblioteca de estilo/componentes (se haverá ou CSS próprio).
+3. **Nome definitivo** do projeto, repositório e serviço no home lab.
+4. **Contagem de volume muscular:** como pontuar músculos secundários (ex.: `0.5` série por exercício composto ou apenas contagem direta no músculo primário).
+5. **Nível de acoplamento entre Dieta e Calendário:** vínculo manual por template de dia, vínculo por refeição ↔ bloco de horário, ou regras automáticas simples (ex.: "se treino = manhã, pós-treino = refeição X").
+6. **Ordem de implementação após o refactor:** começar pelo módulo de **Treinos** ou pelo módulo de **Dieta** primeiro.
