@@ -124,6 +124,12 @@ curl -X POST http://localhost:8095/api/routines/rt_padrao/blocks \
   -d '{"title":"Revisão de Prova","start":"19:30","end":"21:00","categoryId":"estudo","optional":true}'
 ```
 
+## Próximos Passos (Roadmap)
+
+O projeto tem planos de evoluir para um hub pessoal integrado no home lab (com possível renomeação para **Meu Espaço**), adicionando abas de **Treinos** (planejamento e análise de volume muscular) e **Dieta** (templates nutricionais com Tabela TACO conectados aos horários de treino no calendário).
+
+Veja todas as ideias e decisões em aberto em [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Licença
 
 MIT
