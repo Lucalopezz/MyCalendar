@@ -191,4 +191,67 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.equal(updated.data.dietTemplate?.id, 'dt_cutting_1');
     assert.equal(updated.data.dietSource, 'override');
   });
+
+  it('exposes read-only AI consultation endpoints in JSON and Markdown', async () => {
+    const manifest = await reqJson<{ mode: string; endpoints: Array<{ name: string; jsonUrl: string; markdownUrl: string }> }>('/api/ai');
+    assert.equal(manifest.status, 200);
+    assert.equal(manifest.data.mode, 'read-only');
+    assert.equal(manifest.data.endpoints.length, 4);
+
+    const workoutsJson = await reqJson<{ activePlanName: string; plans: Array<{ name: string; sessions: unknown[] }>; exerciseCatalog?: unknown[] }>('/api/ai/workouts?activeOnly=true&includeCatalog=true');
+    assert.equal(workoutsJson.status, 200);
+    assert.equal(workoutsJson.data.activePlanName, 'Upper / Lower (Atual — Dez 2026)');
+    assert.equal(workoutsJson.data.plans.length, 1);
+    assert.ok((workoutsJson.data.exerciseCatalog?.length ?? 0) >= 130);
+
+    const workoutsMdRes = await fetch(`${baseUrl}/api/ai/workouts.md`);
+    assert.equal(workoutsMdRes.status, 200);
+    assert.ok((workoutsMdRes.headers.get('content-type') || '').includes('text/markdown'));
+    const workoutsMd = await workoutsMdRes.text();
+    assert.ok(workoutsMd.includes('# Treinos — Meu Espaço'));
+    assert.ok(workoutsMd.includes('Upper / Lower (Atual — Dez 2026)'));
+
+    const dietJson = await reqJson<{ templates: Array<{ name: string }> }>('/api/ai/diet');
+    assert.equal(dietJson.status, 200);
+    assert.equal(dietJson.data.templates.length, 4);
+
+    const contextMdRes = await fetch(`${baseUrl}/api/ai/context?format=markdown`);
+    assert.equal(contextMdRes.status, 200);
+    const contextMd = await contextMdRes.text();
+    assert.ok(contextMd.includes('# Calendário & Rotinas'));
+    assert.ok(contextMd.includes('# Treinos — Meu Espaço'));
+    assert.ok(contextMd.includes('# Dieta & Nutrição'));
+  });
+
+  it('protects /api/ai/* endpoints when AI_READ_TOKEN is configured', async () => {
+    const protectedApp = createApp(
+      loadConfig({
+        port: 0,
+        dbPath: ':memory:',
+        aiReadToken: 'segredo-ia-teste',
+      })
+    );
+    await new Promise<void>((resolve) => protectedApp.server.listen(0, '127.0.0.1', () => resolve()));
+    const addr = protectedApp.server.address();
+    assert.ok(addr && typeof addr === 'object');
+    const protectedBase = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const noToken = await fetch(`${protectedBase}/api/ai/workouts`);
+      assert.equal(noToken.status, 401);
+
+      const wrongToken = await fetch(`${protectedBase}/api/ai/workouts?token=errado`);
+      assert.equal(wrongToken.status, 401);
+
+      const queryOk = await fetch(`${protectedBase}/api/ai/workouts?token=segredo-ia-teste`);
+      assert.equal(queryOk.status, 200);
+
+      const bearerOk = await fetch(`${protectedBase}/api/ai/diet.md`, {
+        headers: { Authorization: 'Bearer segredo-ia-teste' },
+      });
+      assert.equal(bearerOk.status, 200);
+    } finally {
+      await protectedApp.close();
+    }
+  });
 });

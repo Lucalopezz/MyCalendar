@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { AppConfig } from './config.js';
+import { AiController } from './controllers/aiController.js';
 import { CalendarController } from './controllers/calendarController.js';
 import { DietController } from './controllers/dietController.js';
 import { IntegrationController } from './controllers/integrationController.js';
@@ -13,10 +14,12 @@ import { CalendarRepository } from './repositories/calendarRepo.js';
 import { DietRepository } from './repositories/dietRepo.js';
 import { IntegrationRepository } from './repositories/integrationRepo.js';
 import { WorkoutsRepository } from './repositories/workoutsRepo.js';
+import { registerAiRoutes } from './routes/aiRoutes.js';
 import { registerCalendarRoutes } from './routes/calendarRoutes.js';
 import { registerDietRoutes } from './routes/dietRoutes.js';
 import { registerIntegrationRoutes } from './routes/integrationRoutes.js';
 import { registerWorkoutsRoutes } from './routes/workoutsRoutes.js';
+import { AiService } from './services/aiService.js';
 import { CalendarService } from './services/calendarService.js';
 import { DietService } from './services/dietService.js';
 import { IntegrationService } from './services/integrationService.js';
@@ -60,11 +63,18 @@ export function createApp(config: AppConfig): AppInstance {
     workoutsService,
     dietService
   );
+  const aiService = new AiService(
+    calendarService,
+    workoutsService,
+    dietService,
+    integrationService
+  );
 
   const calendarCtrl = new CalendarController(calendarService, onWrite);
   const workoutsCtrl = new WorkoutsController(workoutsService, onWrite);
   const dietCtrl = new DietController(dietService, onWrite);
   const integrationCtrl = new IntegrationController(integrationService, onWrite);
+  const aiCtrl = new AiController(aiService, config.aiReadToken);
 
   const router = new Router();
 
@@ -86,6 +96,7 @@ export function createApp(config: AppConfig): AppInstance {
   registerWorkoutsRoutes(router, workoutsCtrl);
   registerDietRoutes(router, dietCtrl);
   registerIntegrationRoutes(router, integrationCtrl);
+  registerAiRoutes(router, aiCtrl);
 
   const server = http.createServer(async (req, res) => {
     try {

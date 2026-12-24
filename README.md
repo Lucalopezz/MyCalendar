@@ -78,13 +78,16 @@ Todos os endpoints de escrita disparam eventos em tempo real via `GET /api/event
 | **Treinos** | `GET /api/workouts/muscles` · `PUT /api/workouts/muscles/targets` · `GET/POST/PATCH/DELETE /api/workouts/exercises` · `GET/POST/PATCH/DELETE /api/workouts/plans` · `GET /api/workouts/plans/:id/volume` · `POST /api/workouts/plans/:id/duplicate` · `POST /api/workouts/plans/:planId/sessions` · `PATCH/DELETE /api/workouts/sessions/:sessionId` |
 | **Dieta** | `GET/POST/PATCH/DELETE /api/diet/foods` (FTS5 `?q=...`) · `GET /api/diet/foods/categories` · `GET/POST/PATCH/DELETE /api/diet/recipes` · `GET/PUT /api/diet/goals` · `GET/POST/PATCH/DELETE /api/diet/templates` · `POST /api/diet/templates/:id/duplicate` |
 | **Integração** | `GET /api/integration/week` · `GET/PATCH /api/integration/day/:dayKey` · `POST /api/integration/week/sync-workout-plan` |
+| **Consulta IA (somente leitura)** | `GET /api/ai` · `GET /api/ai/context(.md)` · `GET /api/ai/workouts(.md)` · `GET /api/ai/diet(.md)` · `GET /api/ai/calendar(.md)` (suporta `?format=markdown`, `?activeOnly=true`, `?includeCatalog=true` e proteção opcional via `AI_READ_TOKEN`) |
 
 ---
 
 ## Documentação Adicional
 
+- [AGENTS.md](AGENTS.md) — Convenções de arquitetura, tipagem, docblocks e fluxo de entregas.
 - [docs/ROADMAP.md](docs/ROADMAP.md) — Visão, decisões arquiteturais e etapas.
-- [docs/REVIEW_GUIDE.md](docs/REVIEW_GUIDE.md) — Guia passo a passo para revisar todo o código da v2.
+- [docs/REVIEW_GUIDE.md](docs/REVIEW_GUIDE.md) — Guia passo a passo para revisar todo o código.
+- [docs/versionamento.md](docs/versionamento.md) — Política de versionamento semântico e releases automáticas.
 
 ## Licença
 

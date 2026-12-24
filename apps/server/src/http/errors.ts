@@ -20,6 +20,13 @@ export function badRequest(message: string, details?: unknown): HttpError {
 }
 
 /**
+ * Cria um `HttpError` com status 401 (Unauthorized).
+ */
+export function unauthorized(message: string): HttpError {
+  return new HttpError(401, message);
+}
+
+/**
  * Cria um `HttpError` com status 404 (Not Found).
  */
 export function notFound(message: string): HttpError {

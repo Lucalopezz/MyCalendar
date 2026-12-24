@@ -16,6 +16,7 @@ export interface AppConfig {
   exampleJsonPath: string;
   tacoDataPath: string;
   webDistDir: string;
+  aiReadToken: string;
 }
 
 /**
@@ -34,5 +35,6 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     exampleJsonPath: overrides.exampleJsonPath ?? path.join(WORKSPACE_ROOT, 'data', 'routines.example.json'),
     tacoDataPath: overrides.tacoDataPath ?? path.join(SERVER_ROOT, 'data', 'taco.json'),
     webDistDir: overrides.webDistDir ?? path.join(WORKSPACE_ROOT, 'apps', 'web', 'dist'),
+    aiReadToken: overrides.aiReadToken ?? (process.env.AI_READ_TOKEN?.trim() || ''),
   };
 }
