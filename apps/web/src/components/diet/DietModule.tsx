@@ -16,7 +16,7 @@ import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import { ConversionsTab } from './ConversionsTab';
 import { FoodModal } from './FoodModal';
-import { FoodPickerModal, type PickedDietItem } from './FoodPickerModal';
+import { FoodPickerModal, getFoodSourceLabel, type PickedDietItem } from './FoodPickerModal';
 import { GoalsModal } from './GoalsModal';
 import { RecipeModal } from './RecipeModal';
 
@@ -43,14 +43,12 @@ export function DietModule({ syncTick }: DietModuleProps) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Foods tab state
   const [foodSearch, setFoodSearch] = useState('');
   const [foodCategory, setFoodCategory] = useState('');
   const [foodSource, setFoodSource] = useState<'' | 'taco' | 'custom'>('');
   const [foodCategories, setFoodCategories] = useState<string[]>([]);
   const [foodsList, setFoodsList] = useState<Food[]>([]);
 
-  // Modals
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [foodModal, setFoodModal] = useState<{ open: boolean; food: Food | null }>({
     open: false,
@@ -62,7 +60,6 @@ export function DietModule({ syncTick }: DietModuleProps) {
   });
   const [pickerMealId, setPickerMealId] = useState<string | null>(null);
 
-  // New / Edit Template modal
   const [tplModal, setTplModal] = useState<{ open: boolean; editing: DietTemplate | null }>({
     open: false,
     editing: null,
@@ -72,7 +69,6 @@ export function DietModule({ syncTick }: DietModuleProps) {
   const [tplGoal, setTplGoal] = useState<DietGoalType>('cutting');
   const [tplColor, setTplColor] = useState('#e67c00');
 
-  // New Meal modal
   const [mealModalOpen, setMealModalOpen] = useState(false);
   const [mealName, setMealName] = useState('');
   const [mealTime, setMealTime] = useState('');
@@ -287,10 +283,10 @@ export function DietModule({ syncTick }: DietModuleProps) {
           goalType: tplGoal,
           color: tplColor,
           meals: [
-            { name: 'Café da manhã', suggestedTime: '07:10', items: [] },
-            { name: 'Almoço', suggestedTime: '12:00', items: [] },
-            { name: 'Café da tarde', suggestedTime: '15:00', items: [] },
-            { name: 'Jantar', suggestedTime: '19:00', items: [] },
+            { name: 'Refeição 1', suggestedTime: '07:10', items: [] },
+            { name: 'Refeição 2', suggestedTime: '12:00', items: [] },
+            { name: 'Refeição 3', suggestedTime: '15:00', items: [] },
+            { name: 'Refeição 4', suggestedTime: '19:00', items: [] },
           ],
         });
         setSelectedTplId(created.id);
@@ -326,7 +322,7 @@ export function DietModule({ syncTick }: DietModuleProps) {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
+      <div className="flex h-full items-center justify-center text-base text-[var(--text-secondary)]">
         Carregando módulo de dieta e Tabela TACO...
       </div>
     );
@@ -335,24 +331,24 @@ export function DietModule({ syncTick }: DietModuleProps) {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Sub-header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg)] px-4 py-2">
-        <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5">
+      <div className="flex flex-col gap-2.5 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
+        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1">
           {(
             [
-              ['templates', 'Templates & Refeições'],
-              ['compare', 'Comparar Dietas'],
+              ['templates', 'Dietas'],
+              ['compare', 'Comparar'],
               ['conversions', 'Conversões'],
-              ['foods', 'Tabela TACO & Alimentos'],
-              ['recipes', `Receitas / Marmitas (${recipes.length})`],
+              ['foods', 'Tabela TACO'],
+              ['recipes', `Receitas (${recipes.length})`],
             ] as const
           ).map(([k, label]) => (
             <button
               key={k}
               type="button"
               onClick={() => setSubTab(k)}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition cursor-pointer ${
+              className={`min-h-[36px] shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition cursor-pointer ${
                 subTab === k
-                  ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-2xs'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
               }`}
             >
@@ -364,10 +360,12 @@ export function DietModule({ syncTick }: DietModuleProps) {
         <button
           type="button"
           onClick={() => setGoalsOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
+          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          Meta: {goals?.targetKcal ?? 2200} kcal · {goals?.bodyWeightKg ?? 75} kg
+          <SlidersHorizontal className="h-4 w-4" />
+          <span>
+            Meta: {goals?.targetKcal ?? 2200} kcal · {goals?.bodyWeightKg ?? 75} kg
+          </span>
         </button>
       </div>
 
@@ -378,25 +376,25 @@ export function DietModule({ syncTick }: DietModuleProps) {
           {subTab === 'templates' && (
             <div className="space-y-5">
               {/* Template selector bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5">
+              <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
                   {templates.map((tpl) => (
                     <button
                       key={tpl.id}
                       type="button"
                       onClick={() => setSelectedTplId(tpl.id)}
-                      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition cursor-pointer ${
                         activeTpl?.id === tpl.id
                           ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
                           : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
                       <span
-                        className="h-2.5 w-2.5 rounded-full"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ background: tpl.color }}
                       />
                       <span>{tpl.name}</span>
-                      <span className="text-[10.5px] font-normal opacity-80">
+                      <span className="text-xs font-normal opacity-80">
                         {tpl.totals.kcal} kcal
                       </span>
                     </button>
@@ -404,38 +402,38 @@ export function DietModule({ syncTick }: DietModuleProps) {
                   <button
                     type="button"
                     onClick={() => openTplModal(null)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-dashed border-[var(--border)] px-3.5 py-2 text-sm font-medium text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Nova Dieta
+                    <Plus className="h-4 w-4" />
+                    Nova dieta
                   </button>
                 </div>
 
                 {activeTpl && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => openTplModal(activeTpl)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil className="h-4 w-4" />
                       Editar
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDuplicateTpl(activeTpl.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
                     >
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-4 w-4" />
                       Duplicar
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDeleteTpl(activeTpl.id)}
-                      className="rounded-lg p-1.5 text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer"
+                      className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer"
                       title="Excluir dieta"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4.5 w-4.5" />
                     </button>
                   </div>
                 )}
@@ -444,19 +442,19 @@ export function DietModule({ syncTick }: DietModuleProps) {
               {activeTpl && goals && (
                 <>
                   {/* Daily Macro KPIs vs Goals */}
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5">
+                    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-base font-bold text-[var(--text)]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-xl font-bold text-[var(--text)]">
                             {activeTpl.name}
                           </h2>
-                          <span className="rounded-full bg-[var(--warn-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--warn)]">
+                          <span className="rounded-full bg-[var(--warn-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--warn)]">
                             {GOAL_LABELS[activeTpl.goalType]}
                           </span>
                         </div>
                         {activeTpl.subtitle && (
-                          <p className="text-xs text-[var(--text-secondary)]">
+                          <p className="mt-1 text-sm text-[var(--text-secondary)]">
                             {activeTpl.subtitle}
                           </p>
                         )}
@@ -464,32 +462,37 @@ export function DietModule({ syncTick }: DietModuleProps) {
                       <button
                         type="button"
                         onClick={() => setMealModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        Nova Refeição
+                        <Plus className="h-4 w-4" />
+                        Nova refeição
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                       {[
                         {
                           label: 'Calorias',
-                          val: `${activeTpl.totals.kcal} kcal`,
+                          val: `${activeTpl.totals.kcal}`,
+                          unit: 'kcal',
                           target: `Meta ${goals.targetKcal}`,
                           sub: `${activeTpl.perKg.kcal} kcal/kg`,
                           pct: Math.min(100, (activeTpl.totals.kcal / goals.targetKcal) * 100),
-                          color: '#1f1f1f',
+                          color: 'var(--text)',
                         },
                         {
                           label: 'Proteína',
                           val: `${activeTpl.totals.proteinG}g`,
+                          unit: '',
                           target: `Meta ${goals.targetProteinG ?? Math.round(goals.bodyWeightKg * goals.proteinPerKg)}g`,
                           sub: `${activeTpl.perKg.proteinG} g/kg`,
                           pct: Math.min(
                             100,
                             (activeTpl.totals.proteinG /
-                              Math.max(1, goals.targetProteinG ?? goals.bodyWeightKg * goals.proteinPerKg)) *
+                              Math.max(
+                                1,
+                                goals.targetProteinG ?? goals.bodyWeightKg * goals.proteinPerKg
+                              )) *
                               100
                           ),
                           color: '#1a73e8',
@@ -497,25 +500,33 @@ export function DietModule({ syncTick }: DietModuleProps) {
                         {
                           label: 'Carboidratos',
                           val: `${activeTpl.totals.carbsG}g`,
+                          unit: '',
                           target: `Meta ${goals.targetCarbsG ?? Math.round(goals.bodyWeightKg * goals.carbsPerKg)}g`,
                           sub: `${activeTpl.perKg.carbsG} g/kg`,
                           pct: Math.min(
                             100,
                             (activeTpl.totals.carbsG /
-                              Math.max(1, goals.targetCarbsG ?? goals.bodyWeightKg * goals.carbsPerKg)) *
+                              Math.max(
+                                1,
+                                goals.targetCarbsG ?? goals.bodyWeightKg * goals.carbsPerKg
+                              )) *
                               100
                           ),
-                          color: '#e67c00',
+                          color: '#c76b00',
                         },
                         {
                           label: 'Gorduras',
                           val: `${activeTpl.totals.fatG}g`,
+                          unit: '',
                           target: `Meta ${goals.targetFatG ?? Math.round(goals.bodyWeightKg * goals.fatPerKg)}g`,
                           sub: `${activeTpl.perKg.fatG} g/kg`,
                           pct: Math.min(
                             100,
                             (activeTpl.totals.fatG /
-                              Math.max(1, goals.targetFatG ?? goals.bodyWeightKg * goals.fatPerKg)) *
+                              Math.max(
+                                1,
+                                goals.targetFatG ?? goals.bodyWeightKg * goals.fatPerKg
+                              )) *
                               100
                           ),
                           color: '#7c3aed',
@@ -523,30 +534,39 @@ export function DietModule({ syncTick }: DietModuleProps) {
                         {
                           label: 'Fibras',
                           val: `${activeTpl.totals.fiberG}g`,
+                          unit: '',
                           target: `Meta ${goals.fiberG}g`,
                           sub: `${activeTpl.meals.length} refeições`,
-                          pct: Math.min(100, (activeTpl.totals.fiberG / Math.max(1, goals.fiberG)) * 100),
+                          pct: Math.min(
+                            100,
+                            (activeTpl.totals.fiberG / Math.max(1, goals.fiberG)) * 100
+                          ),
                           color: '#0b8043',
                         },
                       ].map((k) => (
                         <div
                           key={k.label}
-                          className="rounded-xl border border-[var(--border-light)] bg-[var(--bg-subtle)] p-3"
+                          className="rounded-xl border border-[var(--border-light)] bg-[var(--bg)] p-3.5"
                         >
-                          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                            <span>{k.label}</span>
+                          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                            <span className="font-medium">{k.label}</span>
                             <span>{k.target}</span>
                           </div>
-                          <div className="mt-1 text-base font-bold tabular-nums text-[var(--text)]">
-                            {k.val}
+                          <div className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--text)]">
+                            {k.val}{' '}
+                            {k.unit && (
+                              <span className="text-sm font-medium text-[var(--text-muted)]">
+                                {k.unit}
+                              </span>
+                            )}
                           </div>
-                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--border-light)]">
+                          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--border-light)]">
                             <div
                               className="h-full rounded-full"
                               style={{ width: `${k.pct.toFixed(1)}%`, background: k.color }}
                             />
                           </div>
-                          <div className="mt-1 text-[10.5px] text-[var(--text-muted)]">{k.sub}</div>
+                          <div className="mt-1.5 text-xs text-[var(--text-muted)]">{k.sub}</div>
                         </div>
                       ))}
                     </div>
@@ -557,75 +577,77 @@ export function DietModule({ syncTick }: DietModuleProps) {
                     {activeTpl.meals.map((meal) => (
                       <div
                         key={meal.id}
-                        className="flex flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]"
+                        className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xs"
                       >
-                        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-light)] px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            {meal.suggestedTime && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--primary-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--primary)]">
-                                <Clock className="h-3 w-3" />
-                                {meal.suggestedTime}
-                              </span>
-                            )}
-                            <div>
-                              <h3 className="text-sm font-semibold text-[var(--text)]">
-                                {meal.name}
-                              </h3>
-                              <p className="text-[11px] tabular-nums text-[var(--text-secondary)]">
-                                <strong>{meal.totals.kcal} kcal</strong> · P {meal.totals.proteinG}g
-                                · C {meal.totals.carbsG}g · G {meal.totals.fatG}g
-                              </p>
+                        <div className="flex items-start justify-between gap-2 border-b border-[var(--border-light)] p-4">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {meal.suggestedTime && (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary-soft)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--primary)]">
+                                  <Clock className="h-3.5 w-3.5" />
+                                  {meal.suggestedTime}
+                                </span>
+                              )}
+                              <h3 className="text-base font-bold text-[var(--text)]">{meal.name}</h3>
                             </div>
+                            <p className="mt-1 text-xs tabular-nums text-[var(--text-secondary)]">
+                              <strong className="text-[var(--text)]">{meal.totals.kcal} kcal</strong>{' '}
+                              · P {meal.totals.proteinG}g · C {meal.totals.carbsG}g · G{' '}
+                              {meal.totals.fatG}g
+                            </p>
+                            {meal.notes && (
+                              <p className="mt-0.5 text-xs text-[var(--text-muted)]">{meal.notes}</p>
+                            )}
                           </div>
-                          <div className="flex items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => setPickerMealId(meal.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white cursor-pointer"
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white cursor-pointer"
                             >
-                              <Plus className="h-3 w-3" />
+                              <Plus className="h-3.5 w-3.5" />
                               Item
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleDeleteMeal(meal.id)}
-                              className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+                              className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
                               title="Remover refeição"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
                         </div>
 
                         <div className="divide-y divide-[var(--border-light)] px-4 py-1">
                           {meal.items.length === 0 ? (
-                            <div className="py-4 text-center text-xs text-[var(--text-muted)]">
-                              Refeição vazia — clique em "+ Item" para buscar na TACO ou adicionar uma marmita.
+                            <div className="py-6 text-center text-sm text-[var(--text-muted)]">
+                              Refeição vazia — toque em "+ Item" para buscar na TACO ou TBCA.
                             </div>
                           ) : (
                             meal.items.map((item) => (
                               <div
                                 key={item.id}
-                                className="flex items-center justify-between gap-2 py-2 text-xs"
+                                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
                               >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="truncate font-medium text-[var(--text)]">
+                                <div className="min-w-[160px] flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-medium text-[var(--text)]">
                                       {item.label}
                                     </span>
                                     {item.itemType === 'recipe' && (
-                                      <span className="rounded bg-[var(--success-soft)] px-1.5 py-0.2 text-[9.5px] font-semibold text-[var(--success)]">
+                                      <span className="rounded-md bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success)]">
                                         Receita
                                       </span>
                                     )}
                                   </div>
-                                  <div className="text-[10.5px] tabular-nums text-[var(--text-muted)]">
+                                  <div className="mt-0.5 text-xs tabular-nums text-[var(--text-muted)]">
                                     {item.nutrients.kcal} kcal · P {item.nutrients.proteinG}g · C{' '}
                                     {item.nutrients.carbsG}g · G {item.nutrients.fatG}g
                                   </div>
                                 </div>
 
-                                <div className="flex shrink-0 items-center gap-1">
+                                <div className="flex shrink-0 items-center gap-1.5">
                                   <input
                                     type="number"
                                     min={item.itemType === 'recipe' ? 0.25 : 1}
@@ -645,17 +667,17 @@ export function DietModule({ syncTick }: DietModuleProps) {
                                         void handleUpdateItemAmount(meal.id, item.id, v);
                                       }
                                     }}
-                                    className="w-14 rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-center text-xs tabular-nums text-[var(--text)]"
+                                    className="min-h-[38px] w-18 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-center text-sm font-semibold tabular-nums text-[var(--text)]"
                                   />
-                                  <span className="w-7 text-[10.5px] text-[var(--text-muted)]">
+                                  <span className="w-8 text-xs text-[var(--text-muted)]">
                                     {item.itemType === 'recipe' ? 'porç' : 'g'}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => void handleDeleteMealItem(meal.id, item.id)}
-                                    className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+                                    className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
                                   >
-                                    <Trash2 className="h-3 w-3" />
+                                    <Trash2 className="h-4 w-4" />
                                   </button>
                                 </div>
                               </div>
@@ -672,59 +694,126 @@ export function DietModule({ syncTick }: DietModuleProps) {
 
           {/* TAB 2: COMPARE DIETS */}
           {subTab === 'compare' && goals && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div>
-                <h2 className="text-base font-semibold text-[var(--text)]">
-                  Comparação de Estratégias Alimentares
+                <h2 className="text-xl font-bold text-[var(--text)]">
+                  Comparação de estratégias alimentares
                 </h2>
-                <p className="text-xs text-[var(--text-secondary)]">
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   Referência corporal: <strong>{goals.bodyWeightKg} kg</strong> · Meta:{' '}
                   <strong>{goals.targetKcal} kcal</strong>
                 </p>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]">
-                <table className="w-full border-collapse text-left text-xs">
+              {/* Mobile comparison cards (< md) */}
+              <div className="space-y-3 md:hidden">
+                {templates.map((tpl) => {
+                  const diff = tpl.totals.kcal - goals.targetKcal;
+                  return (
+                    <div
+                      key={tpl.id}
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4"
+                      style={{ borderTopWidth: 4, borderTopColor: tpl.color }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-base font-bold text-[var(--text)]">{tpl.name}</h3>
+                          <p className="text-xs text-[var(--text-secondary)]">{tpl.subtitle}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+                          {GOAL_LABELS[tpl.goalType]}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-2.5 text-center tabular-nums">
+                        <div className="rounded-xl bg-[var(--bg)] p-2.5">
+                          <div className="text-lg font-bold text-[var(--text)]">
+                            {tpl.totals.kcal} kcal
+                          </div>
+                          <div
+                            className={`text-xs font-semibold ${
+                              Math.abs(diff) <= 100
+                                ? 'text-[var(--success)]'
+                                : diff > 0
+                                  ? 'text-[var(--danger)]'
+                                  : 'text-[var(--warn)]'
+                            }`}
+                          >
+                            {diff > 0 ? `+${diff}` : diff} kcal vs meta
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-[var(--bg)] p-2.5">
+                          <div className="text-lg font-bold text-[#1a73e8]">
+                            {tpl.totals.proteinG}g P
+                          </div>
+                          <div className="text-xs text-[var(--text-secondary)]">
+                            {tpl.perKg.proteinG} g/kg
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-[var(--bg)] p-2.5">
+                          <div className="text-lg font-bold text-[#c76b00]">
+                            {tpl.totals.carbsG}g C
+                          </div>
+                          <div className="text-xs text-[var(--text-secondary)]">
+                            {tpl.perKg.carbsG} g/kg
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-[var(--bg)] p-2.5">
+                          <div className="text-lg font-bold text-[#7c3aed]">
+                            {tpl.totals.fatG}g G
+                          </div>
+                          <div className="text-xs text-[var(--text-secondary)]">
+                            {tpl.perKg.fatG} g/kg · Fibras {tpl.totals.fiberG}g
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop comparison table (md+) */}
+              <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]">
+                <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-                      <th className="px-4 py-3 font-semibold">Template de Dieta</th>
-                      <th className="px-3 py-3 font-semibold">Estratégia</th>
-                      <th className="px-3 py-3 font-semibold">Calorias (Δ Meta)</th>
-                      <th className="px-3 py-3 font-semibold">Proteína</th>
-                      <th className="px-3 py-3 font-semibold">Carboidratos</th>
-                      <th className="px-3 py-3 font-semibold">Gorduras</th>
-                      <th className="px-3 py-3 font-semibold">Fibras</th>
-                      <th className="px-3 py-3 font-semibold">Refeições</th>
+                      <th className="px-5 py-3.5 font-semibold">Template de dieta</th>
+                      <th className="px-4 py-3.5 font-semibold">Estratégia</th>
+                      <th className="px-4 py-3.5 font-semibold">Calorias (Δ Meta)</th>
+                      <th className="px-4 py-3.5 font-semibold">Proteína</th>
+                      <th className="px-4 py-3.5 font-semibold">Carboidratos</th>
+                      <th className="px-4 py-3.5 font-semibold">Gorduras</th>
+                      <th className="px-4 py-3.5 font-semibold">Fibras</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-light)]">
                     {templates.map((tpl) => {
                       const diff = tpl.totals.kcal - goals.targetKcal;
                       return (
-                        <tr key={tpl.id} className="hover:bg-[var(--bg-subtle)]">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
+                        <tr key={tpl.id} className="hover:bg-[var(--bg-subtle)]/70">
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-2.5">
                               <span
-                                className="h-2.5 w-2.5 rounded-full"
+                                className="h-3 w-3 shrink-0 rounded-full"
                                 style={{ background: tpl.color }}
                               />
                               <div>
                                 <div className="font-semibold text-[var(--text)]">{tpl.name}</div>
-                                <div className="text-[10.5px] text-[var(--text-muted)]">
+                                <div className="text-xs text-[var(--text-muted)]">
                                   {tpl.subtitle}
                                 </div>
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-3">
-                            <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                          <td className="px-4 py-3.5">
+                            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
                               {GOAL_LABELS[tpl.goalType]}
                             </span>
                           </td>
-                          <td className="px-3 py-3 tabular-nums">
+                          <td className="px-4 py-3.5 tabular-nums">
                             <strong className="text-[var(--text)]">{tpl.totals.kcal} kcal</strong>
                             <span
-                              className={`ml-1.5 text-[11px] font-medium ${
+                              className={`ml-1.5 text-xs font-semibold ${
                                 Math.abs(diff) <= 100
                                   ? 'text-[var(--success)]'
                                   : diff > 0
@@ -735,29 +824,26 @@ export function DietModule({ syncTick }: DietModuleProps) {
                               ({diff > 0 ? `+${diff}` : diff})
                             </span>
                           </td>
-                          <td className="px-3 py-3 tabular-nums">
+                          <td className="px-4 py-3.5 tabular-nums">
                             <strong className="text-[#1a73e8]">{tpl.totals.proteinG}g</strong>
-                            <span className="ml-1 text-[10.5px] text-[var(--text-muted)]">
+                            <span className="ml-1 text-xs text-[var(--text-muted)]">
                               ({tpl.perKg.proteinG}g/kg)
                             </span>
                           </td>
-                          <td className="px-3 py-3 tabular-nums">
-                            <strong className="text-[#e67c00]">{tpl.totals.carbsG}g</strong>
-                            <span className="ml-1 text-[10.5px] text-[var(--text-muted)]">
+                          <td className="px-4 py-3.5 tabular-nums">
+                            <strong className="text-[#c76b00]">{tpl.totals.carbsG}g</strong>
+                            <span className="ml-1 text-xs text-[var(--text-muted)]">
                               ({tpl.perKg.carbsG}g/kg)
                             </span>
                           </td>
-                          <td className="px-3 py-3 tabular-nums">
+                          <td className="px-4 py-3.5 tabular-nums">
                             <strong className="text-[#7c3aed]">{tpl.totals.fatG}g</strong>
-                            <span className="ml-1 text-[10.5px] text-[var(--text-muted)]">
+                            <span className="ml-1 text-xs text-[var(--text-muted)]">
                               ({tpl.perKg.fatG}g/kg)
                             </span>
                           </td>
-                          <td className="px-3 py-3 tabular-nums text-[var(--text)]">
+                          <td className="px-4 py-3.5 tabular-nums text-[var(--text)]">
                             {tpl.totals.fiberG}g
-                          </td>
-                          <td className="px-3 py-3 tabular-nums text-[var(--text-secondary)]">
-                            {tpl.meals.length}
                           </td>
                         </tr>
                       );
@@ -774,22 +860,22 @@ export function DietModule({ syncTick }: DietModuleProps) {
           {/* TAB 3: TACO & CUSTOM FOODS */}
           {subTab === 'foods' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-72">
-                    <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                  <div className="relative flex-1 sm:w-72 sm:flex-none">
+                    <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)]" />
                     <input
                       type="text"
                       value={foodSearch}
                       onChange={(e) => setFoodSearch(e.target.value)}
-                      placeholder="Buscar na Tabela TACO (FTS5 offline)..."
-                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] pl-8 pr-3 py-1.5 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+                      placeholder="Buscar na TACO / TBCA (sem acento)..."
+                      className="min-h-[42px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 py-2 text-sm text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
                     />
                   </div>
                   <select
                     value={foodCategory}
                     onChange={(e) => setFoodCategory(e.target.value)}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                    className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
                   >
                     <option value="">Todas as categorias</option>
                     {foodCategories.map((c) => (
@@ -801,81 +887,147 @@ export function DietModule({ syncTick }: DietModuleProps) {
                   <select
                     value={foodSource}
                     onChange={(e) => setFoodSource(e.target.value as '' | 'taco' | 'custom')}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+                    className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
                   >
-                    <option value="">TACO + Personalizados</option>
-                    <option value="taco">Somente TACO (597)</option>
-                    <option value="custom">Somente Personalizados</option>
+                    <option value="">Todas as fontes</option>
+                    <option value="taco">Tabela TACO (597)</option>
+                    <option value="custom">TBCA / Complementares / Meus</option>
                   </select>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setFoodModal({ open: true, food: null })}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Novo Alimento Personalizado
+                  <Plus className="h-4 w-4" />
+                  Novo alimento
                 </button>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]">
-                <table className="w-full border-collapse text-left text-xs">
+              {/* Mobile food cards (< md) */}
+              <div className="space-y-2.5 md:hidden">
+                {foodsList.map((f) => {
+                  const srcLabel = getFoodSourceLabel(f);
+                  return (
+                    <div
+                      key={f.id}
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="text-base font-semibold text-[var(--text)]">{f.name}</h4>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                                f.source === 'taco'
+                                  ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                                  : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                              }`}
+                            >
+                              {srcLabel}
+                            </span>
+                            <span className="text-xs text-[var(--text-muted)]">{f.category}</span>
+                          </div>
+                        </div>
+                        {f.source === 'custom' && (
+                          <button
+                            type="button"
+                            onClick={() => setFoodModal({ open: true, food: f })}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] cursor-pointer"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="mt-3 grid grid-cols-4 gap-2 rounded-xl bg-[var(--bg)] p-2.5 text-center text-xs tabular-nums">
+                        <div>
+                          <strong className="block text-sm text-[var(--text)]">{f.kcal}</strong>
+                          <span className="text-[var(--text-muted)]">kcal</span>
+                        </div>
+                        <div>
+                          <strong className="block text-sm text-[#1a73e8]">{f.proteinG}g</strong>
+                          <span className="text-[var(--text-muted)]">Prot</span>
+                        </div>
+                        <div>
+                          <strong className="block text-sm text-[#c76b00]">{f.carbsG}g</strong>
+                          <span className="text-[var(--text-muted)]">Carb</span>
+                        </div>
+                        <div>
+                          <strong className="block text-sm text-[#7c3aed]">{f.fatG}g</strong>
+                          <span className="text-[var(--text-muted)]">Gord</span>
+                        </div>
+                      </div>
+                      {f.notes && <p className="mt-2 text-xs text-[var(--text-muted)]">{f.notes}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop food table (md+) */}
+              <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]">
+                <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-                      <th className="px-4 py-2.5 font-semibold">Alimento (por 100g)</th>
-                      <th className="px-3 py-2.5 font-semibold">Categoria</th>
-                      <th className="px-3 py-2.5 font-semibold">Kcal</th>
-                      <th className="px-3 py-2.5 font-semibold">Prot</th>
-                      <th className="px-3 py-2.5 font-semibold">Carb</th>
-                      <th className="px-3 py-2.5 font-semibold">Gord</th>
-                      <th className="px-3 py-2.5 font-semibold">Fibra</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">Ação</th>
+                      <th className="px-5 py-3.5 font-semibold">Alimento (por 100g)</th>
+                      <th className="px-4 py-3.5 font-semibold">Fonte</th>
+                      <th className="px-4 py-3.5 font-semibold">Kcal</th>
+                      <th className="px-4 py-3.5 font-semibold">Prot</th>
+                      <th className="px-4 py-3.5 font-semibold">Carb</th>
+                      <th className="px-4 py-3.5 font-semibold">Gord</th>
+                      <th className="px-4 py-3.5 font-semibold">Fibra</th>
+                      <th className="px-4 py-3.5 text-right font-semibold">Ação</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-light)]">
-                    {foodsList.map((f) => (
-                      <tr key={f.id} className="hover:bg-[var(--bg-subtle)]">
-                        <td className="px-4 py-2.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-medium text-[var(--text)]">{f.name}</span>
+                    {foodsList.map((f) => {
+                      const srcLabel = getFoodSourceLabel(f);
+                      return (
+                        <tr key={f.id} className="hover:bg-[var(--bg-subtle)]/70">
+                          <td className="px-5 py-3">
+                            <div className="font-semibold text-[var(--text)]">{f.name}</div>
+                            <div className="text-xs text-[var(--text-muted)]">
+                              {f.category}
+                              {f.source === 'custom' && f.notes ? ` · ${f.notes}` : ''}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
                             <span
-                              className={`rounded px-1.5 py-0.2 text-[9.5px] font-semibold ${
-                                f.source === 'custom'
-                                  ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
-                                  : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                              className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                                f.source === 'taco'
+                                  ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                                  : 'bg-[var(--primary-soft)] text-[var(--primary)]'
                               }`}
                             >
-                              {f.source === 'custom' ? 'Meu' : 'TACO'}
+                              {srcLabel}
                             </span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 text-[var(--text-secondary)]">{f.category}</td>
-                        <td className="px-3 py-2.5 font-semibold tabular-nums text-[var(--text)]">
-                          {f.kcal}
-                        </td>
-                        <td className="px-3 py-2.5 tabular-nums text-[#1a73e8]">{f.proteinG}g</td>
-                        <td className="px-3 py-2.5 tabular-nums text-[#e67c00]">{f.carbsG}g</td>
-                        <td className="px-3 py-2.5 tabular-nums text-[#7c3aed]">{f.fatG}g</td>
-                        <td className="px-3 py-2.5 tabular-nums text-[var(--text-secondary)]">
-                          {f.fiberG}g
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          {f.source === 'custom' ? (
-                            <button
-                              type="button"
-                              onClick={() => setFoodModal({ open: true, food: f })}
-                              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              Editar
-                            </button>
-                          ) : (
-                            <span className="text-[10.5px] text-[var(--text-muted)]">Oficial</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="px-4 py-3 font-bold tabular-nums text-[var(--text)]">
+                            {f.kcal}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums text-[#1a73e8]">{f.proteinG}g</td>
+                          <td className="px-4 py-3 tabular-nums text-[#c76b00]">{f.carbsG}g</td>
+                          <td className="px-4 py-3 tabular-nums text-[#7c3aed]">{f.fatG}g</td>
+                          <td className="px-4 py-3 tabular-nums text-[var(--text-secondary)]">
+                            {f.fiberG}g
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {f.source === 'custom' ? (
+                              <button
+                                type="button"
+                                onClick={() => setFoodModal({ open: true, food: f })}
+                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Editar
+                              </button>
+                            ) : (
+                              <span className="text-xs text-[var(--text-muted)]">Oficial</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -884,83 +1036,103 @@ export function DietModule({ syncTick }: DietModuleProps) {
 
           {/* TAB 4: RECIPES / MARMITAS */}
           {subTab === 'recipes' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-semibold text-[var(--text)]">
-                    Receitas & Marmitas Compostas
+                  <h2 className="text-xl font-bold text-[var(--text)]">
+                    Receitas e marmitas compostas
                   </h2>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    Monte marmitas recorrentes uma vez e insira nas dietas com 1 clique.
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    Monte marmitas recorrentes uma vez e insira nas dietas com 1 toque.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setRecipeModal({ open: true, recipe: null })}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Nova Receita / Marmita
+                  <Plus className="h-4 w-4" />
+                  Nova receita / marmita
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {recipes.map((rec) => (
-                  <div
-                    key={rec.id}
-                    className="flex flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <ChefHat className="h-4 w-4 text-[var(--success)]" />
+              {recipes.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)] p-10 text-center">
+                  <ChefHat className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
+                  <h3 className="mt-3 text-base font-semibold text-[var(--text)]">
+                    Nenhuma receita cadastrada
+                  </h3>
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    Crie uma marmita ou preparação composta para reutilizar rapidamente nas suas refeições.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {recipes.map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <ChefHat className="h-5 w-5 text-[var(--success)]" />
+                          <div>
+                            <h3 className="text-base font-bold text-[var(--text)]">{rec.name}</h3>
+                            <p className="text-xs text-[var(--text-secondary)]">
+                              {rec.servings} porção(ões) · {rec.totalGrams}g total
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setRecipeModal({ open: true, recipe: rec })}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="my-4 grid grid-cols-4 gap-2 rounded-xl bg-[var(--bg)] p-3 text-center text-xs tabular-nums">
                         <div>
-                          <h3 className="text-sm font-semibold text-[var(--text)]">{rec.name}</h3>
-                          <p className="text-[11px] text-[var(--text-secondary)]">
-                            {rec.servings} porção(ões) · {rec.totalGrams}g total
-                          </p>
+                          <strong className="block text-sm text-[var(--text)]">
+                            {rec.perServing.kcal}
+                          </strong>
+                          <span className="text-[var(--text-muted)]">kcal</span>
+                        </div>
+                        <div>
+                          <strong className="block text-sm text-[#1a73e8]">
+                            {rec.perServing.proteinG}g
+                          </strong>
+                          <span className="text-[var(--text-muted)]">Prot</span>
+                        </div>
+                        <div>
+                          <strong className="block text-sm text-[#c76b00]">
+                            {rec.perServing.carbsG}g
+                          </strong>
+                          <span className="text-[var(--text-muted)]">Carb</span>
+                        </div>
+                        <div>
+                          <strong className="block text-sm text-[#7c3aed]">
+                            {rec.perServing.fatG}g
+                          </strong>
+                          <span className="text-[var(--text-muted)]">Gord</span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setRecipeModal({ open: true, recipe: rec })}
-                        className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
 
-                    <div className="my-3 grid grid-cols-4 gap-1.5 rounded-lg bg-[var(--bg-subtle)] p-2 text-center text-[11px] tabular-nums">
-                      <div>
-                        <strong className="block text-[var(--text)]">{rec.perServing.kcal}</strong>
-                        <span className="text-[10px] text-[var(--text-muted)]">kcal/porç</span>
-                      </div>
-                      <div>
-                        <strong className="block text-[#1a73e8]">{rec.perServing.proteinG}g</strong>
-                        <span className="text-[10px] text-[var(--text-muted)]">Prot</span>
-                      </div>
-                      <div>
-                        <strong className="block text-[#e67c00]">{rec.perServing.carbsG}g</strong>
-                        <span className="text-[10px] text-[var(--text-muted)]">Carb</span>
-                      </div>
-                      <div>
-                        <strong className="block text-[#7c3aed]">{rec.perServing.fatG}g</strong>
-                        <span className="text-[10px] text-[var(--text-muted)]">Gord</span>
-                      </div>
+                      <ul className="space-y-1.5 text-sm text-[var(--text-secondary)]">
+                        {rec.ingredients.map((ing) => (
+                          <li key={ing.id} className="flex items-center justify-between gap-2">
+                            <span className="truncate">{ing.foodName}</span>
+                            <span className="shrink-0 tabular-nums text-xs text-[var(--text-muted)]">
+                              {ing.grams}g
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-
-                    <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
-                      {rec.ingredients.map((ing) => (
-                        <li key={ing.id} className="flex items-center justify-between gap-2">
-                          <span className="truncate">{ing.foodName}</span>
-                          <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
-                            {ing.grams}g
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1031,10 +1203,10 @@ export function DietModule({ syncTick }: DietModuleProps) {
       <Modal
         open={tplModal.open}
         onOpenChange={(v) => !v && setTplModal({ open: false, editing: null })}
-        title={tplModal.editing ? 'Editar Template de Dieta' : 'Novo Template de Dieta'}
+        title={tplModal.editing ? 'Editar template de dieta' : 'Novo template de dieta'}
       >
-        <form onSubmit={handleSaveTplModal} className="space-y-3.5">
-          <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        <form onSubmit={handleSaveTplModal} className="space-y-4">
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
             <span>Nome da dieta</span>
             <input
               type="text"
@@ -1043,26 +1215,26 @@ export function DietModule({ syncTick }: DietModuleProps) {
               value={tplName}
               onChange={(e) => setTplName(e.target.value)}
               placeholder="Ex.: Cutting 2, Reverse Diet 1, Bulking..."
-              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+              className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-base text-[var(--text)]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
             <span>Subtítulo / objetivo</span>
             <input
               type="text"
               value={tplSub}
               onChange={(e) => setTplSub(e.target.value)}
               placeholder="Ex.: +200 kcal em carboidratos nos dias de perna"
-              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+              className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-base text-[var(--text)]"
             />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
               <span>Estratégia</span>
               <select
                 value={tplGoal}
                 onChange={(e) => setTplGoal(e.target.value as DietGoalType)}
-                className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-sm text-[var(--text)]"
+                className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
               >
                 {Object.entries(GOAL_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>
@@ -1071,14 +1243,14 @@ export function DietModule({ syncTick }: DietModuleProps) {
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
               <span>Cor</span>
-              <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5">
+              <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5">
                 <input
                   type="color"
                   value={tplColor}
                   onChange={(e) => setTplColor(e.target.value)}
-                  className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0"
+                  className="h-7 w-9 cursor-pointer border-0 bg-transparent p-0"
                 />
                 <span className="font-mono text-xs text-[var(--text-secondary)]">{tplColor}</span>
               </div>
@@ -1088,13 +1260,13 @@ export function DietModule({ syncTick }: DietModuleProps) {
             <button
               type="button"
               onClick={() => setTplModal({ open: false, editing: null })}
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              className="min-h-[42px] rounded-xl px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+              className="min-h-[42px] rounded-xl bg-[var(--primary)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
             >
               Salvar
             </button>
@@ -1102,9 +1274,9 @@ export function DietModule({ syncTick }: DietModuleProps) {
         </form>
       </Modal>
 
-      <Modal open={mealModalOpen} onOpenChange={setMealModalOpen} title="Nova Refeição">
-        <form onSubmit={handleAddMeal} className="space-y-3.5">
-          <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+      <Modal open={mealModalOpen} onOpenChange={setMealModalOpen} title="Nova refeição">
+        <form onSubmit={handleAddMeal} className="space-y-4">
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
             <span>Nome da refeição</span>
             <input
               type="text"
@@ -1113,31 +1285,31 @@ export function DietModule({ syncTick }: DietModuleProps) {
               value={mealName}
               onChange={(e) => setMealName(e.target.value)}
               placeholder="Ex.: Pré-treino, Pós-treino, Ceia..."
-              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+              className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-base text-[var(--text)]"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
             <span>Horário sugerido no calendário (opcional)</span>
             <input
               type="time"
               value={mealTime}
               onChange={(e) => setMealTime(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+              className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-base text-[var(--text)]"
             />
           </label>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setMealModalOpen(false)}
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              className="min-h-[42px] rounded-xl px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
             >
-              <Utensils className="h-3.5 w-3.5" />
+              <Utensils className="h-4 w-4" />
               Adicionar
             </button>
           </div>

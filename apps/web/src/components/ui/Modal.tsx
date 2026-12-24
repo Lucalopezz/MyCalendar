@@ -16,23 +16,23 @@ export function Modal({
   onOpenChange,
   title,
   subtitle,
-  maxWidth = 'max-w-lg',
+  maxWidth = 'sm:max-w-lg',
   children,
 }: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
         <Dialog.Content
-          className={`fixed left-1/2 top-1/2 z-50 w-[94vw] ${maxWidth} max-h-[90vh] -translate-x-1/2 -translate-y-1/2 flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text)] shadow-2xl focus:outline-none`}
+          className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text)] shadow-2xl focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[94vw] ${maxWidth} sm:max-h-[90dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl`}
         >
           <div className="flex items-start justify-between gap-3 border-b border-[var(--border-light)] px-5 py-4">
-            <div>
-              <Dialog.Title className="text-base font-semibold text-[var(--text)]">
+            <div className="min-w-0">
+              <Dialog.Title className="text-lg font-semibold leading-snug text-[var(--text)]">
                 {title}
               </Dialog.Title>
               {subtitle && (
-                <Dialog.Description className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                <Dialog.Description className="mt-1 text-sm text-[var(--text-secondary)]">
                   {subtitle}
                 </Dialog.Description>
               )}
@@ -41,13 +41,13 @@ export function Modal({
               <button
                 type="button"
                 aria-label="Fechar"
-                className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </Dialog.Close>
           </div>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          <div className="overflow-y-auto px-5 py-5">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

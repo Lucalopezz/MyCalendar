@@ -25,23 +25,23 @@ export function SummaryView({ state }: SummaryViewProps) {
   };
 
   return (
-    <div className="h-full overflow-y-auto p-5 md:p-6">
+    <div className="h-full overflow-y-auto p-4 md:p-6">
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-[var(--text)]">Resumo & Comparação de Rotinas</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Comparando {list.length} template(s) marcado(s) · Janela acordado:{' '}
+            <h2 className="text-xl font-bold text-[var(--text)]">Resumo e comparação de rotinas</h2>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Comparando {list.length} template(s) · Janela acordado:{' '}
               {state.settings.wakeTime}–{state.settings.sleepTime}
             </p>
           </div>
           <button
             type="button"
             onClick={handleCopyMarkdown}
-            className="no-print inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="no-print inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
-            <Copy className="h-3.5 w-3.5" />
-            Copiar texto (Markdown)
+            <Copy className="h-4 w-4" />
+            Copiar Markdown
           </button>
         </div>
 
@@ -53,55 +53,59 @@ export function SummaryView({ state }: SummaryViewProps) {
             return (
               <div
                 key={rt.id}
-                className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 shadow-xs"
+                className="flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-2xs"
                 style={{ borderTopWidth: 4, borderTopColor: rt.color || '#1a73e8' }}
               >
                 <div>
-                  <h3 className="text-sm font-semibold text-[var(--text)]">{rt.name}</h3>
-                  <p className="text-xs text-[var(--text-secondary)]">
+                  <h3 className="text-base font-bold text-[var(--text)]">{rt.name}</h3>
+                  <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
                     {rt.subtitle || 'Sem subtítulo'}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-lg bg-[var(--bg-subtle)] p-2 text-center">
-                    <div className="text-sm font-bold text-[var(--text)]">{fmtDur(stats.totalMinutes)}</div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">Agendado</div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-xl bg-[var(--bg-subtle)] p-3 text-center">
+                    <div className="text-lg font-bold tabular-nums text-[var(--text)]">
+                      {fmtDur(stats.totalMinutes)}
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">Agendado</div>
                   </div>
-                  <div className="rounded-lg bg-[var(--bg-subtle)] p-2 text-center">
-                    <div className="text-sm font-bold text-[var(--success)]">{fmtDur(stats.freeMinutes)}</div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">Livre</div>
+                  <div className="rounded-xl bg-[var(--bg-subtle)] p-3 text-center">
+                    <div className="text-lg font-bold tabular-nums text-[var(--success)]">
+                      {fmtDur(stats.freeMinutes)}
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">Livre</div>
                   </div>
-                  <div className="rounded-lg bg-[var(--bg-subtle)] p-2 text-center">
-                    <div className="text-sm font-bold text-[var(--text-secondary)]">
+                  <div className="rounded-xl bg-[var(--bg-subtle)] p-3 text-center">
+                    <div className="text-lg font-bold tabular-nums text-[var(--text-secondary)]">
                       {fmtDur(stats.optionalMinutes)}
                     </div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">Opcional</div>
+                    <div className="text-xs text-[var(--text-secondary)]">Opcional</div>
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {sortedCats.length === 0 && (
-                    <span className="text-xs text-[var(--text-muted)]">Sem blocos</span>
+                    <span className="text-sm text-[var(--text-muted)]">Sem blocos</span>
                   )}
                   {sortedCats.map(([catId, mins]) => {
                     const cat = catMap.get(catId) ?? { id: catId, name: catId, color: '#1a73e8' };
                     const pct =
                       stats.wakeMinutes > 0 ? Math.min(100, (mins / stats.wakeMinutes) * 100) : 0;
                     return (
-                      <div key={catId} className="flex items-center gap-2 text-xs">
+                      <div key={catId} className="flex items-center gap-2.5 text-sm">
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          className="h-3 w-3 shrink-0 rounded-full"
                           style={{ background: cat.color }}
                         />
-                        <span className="w-32 truncate text-[var(--text-secondary)]">{cat.name}</span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                        <span className="w-36 truncate text-[var(--text-secondary)]">{cat.name}</span>
+                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                           <div
                             className="h-full rounded-full"
                             style={{ width: `${pct.toFixed(1)}%`, background: cat.color }}
                           />
                         </div>
-                        <strong className="w-12 text-right font-semibold tabular-nums text-[var(--text)]">
+                        <strong className="w-14 text-right font-semibold tabular-nums text-[var(--text)]">
                           {fmtDur(mins)}
                         </strong>
                       </div>
@@ -113,13 +117,14 @@ export function SummaryView({ state }: SummaryViewProps) {
           })}
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]">
-          <table className="w-full border-collapse text-left text-xs">
+        {/* Desktop comparison matrix */}
+        <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]">
+          <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-                <th className="px-4 py-3 font-semibold">Categoria</th>
+                <th className="px-5 py-3.5 font-semibold">Categoria</th>
                 {list.map((r) => (
-                  <th key={r.id} className="px-4 py-3 font-semibold">
+                  <th key={r.id} className="px-4 py-3.5 font-semibold">
                     {r.name}
                   </th>
                 ))}
@@ -128,10 +133,10 @@ export function SummaryView({ state }: SummaryViewProps) {
             <tbody className="divide-y divide-[var(--border-light)]">
               {state.categories.map((cat) => (
                 <tr key={cat.id} className="hover:bg-[var(--bg-subtle)]">
-                  <td className="px-4 py-2.5">
-                    <span className="inline-flex items-center gap-2 font-medium text-[var(--text)]">
+                  <td className="px-5 py-3">
+                    <span className="inline-flex items-center gap-2.5 font-medium text-[var(--text)]">
                       <span
-                        className="h-2.5 w-2.5 rounded-full"
+                        className="h-3 w-3 rounded-full"
                         style={{ background: cat.color }}
                       />
                       {cat.name}
@@ -140,7 +145,7 @@ export function SummaryView({ state }: SummaryViewProps) {
                   {list.map((rt) => {
                     const mins = computeLocalStats(rt, state.settings).byCategory[cat.id] || 0;
                     return (
-                      <td key={rt.id} className="px-4 py-2.5 tabular-nums">
+                      <td key={rt.id} className="px-4 py-3 tabular-nums">
                         {mins > 0 ? (
                           <strong className="text-[var(--text)]">{fmtDur(mins)}</strong>
                         ) : (
@@ -152,17 +157,17 @@ export function SummaryView({ state }: SummaryViewProps) {
                 </tr>
               ))}
               <tr className="bg-[var(--bg-subtle)] font-semibold">
-                <td className="px-4 py-3 text-[var(--text)]">Total Agendado</td>
+                <td className="px-5 py-3.5 text-[var(--text)]">Total agendado</td>
                 {list.map((rt) => (
-                  <td key={rt.id} className="px-4 py-3 tabular-nums text-[var(--text)]">
+                  <td key={rt.id} className="px-4 py-3.5 tabular-nums text-[var(--text)]">
                     {fmtDur(computeLocalStats(rt, state.settings).totalMinutes)}
                   </td>
                 ))}
               </tr>
               <tr className="bg-[var(--bg-subtle)] font-semibold">
-                <td className="px-4 py-3 text-[var(--success)]">Tempo Livre (janela acordado)</td>
+                <td className="px-5 py-3.5 text-[var(--success)]">Tempo livre (janela acordado)</td>
                 {list.map((rt) => (
-                  <td key={rt.id} className="px-4 py-3 tabular-nums text-[var(--success)]">
+                  <td key={rt.id} className="px-4 py-3.5 tabular-nums text-[var(--success)]">
                     {fmtDur(computeLocalStats(rt, state.settings).freeMinutes)}
                   </td>
                 ))}

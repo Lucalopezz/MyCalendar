@@ -8,6 +8,14 @@ export type PickedDietItem =
   | { itemType: 'food'; food: Food; grams: number }
   | { itemType: 'recipe'; recipe: Recipe; servings: number; grams: number };
 
+export function getFoodSourceLabel(food: Food): string {
+  if (food.source === 'taco') return 'TACO (UNICAMP)';
+  const notes = food.notes || '';
+  if (notes.includes('TBCA')) return 'TBCA (USP)';
+  if (notes.includes('Growth')) return 'Growth';
+  return 'Personalizado';
+}
+
 interface FoodPickerModalProps {
   open: boolean;
   allowRecipes?: boolean;
@@ -21,7 +29,7 @@ export function FoodPickerModal({
   open,
   allowRecipes = true,
   recipes = [],
-  title = 'Adicionar Alimento (Tabela TACO / Personalizados)',
+  title = 'Adicionar alimento (TACO / TBCA / Meus)',
   onClose,
   onPick,
 }: FoodPickerModalProps) {
@@ -64,38 +72,38 @@ export function FoodPickerModal({
   );
 
   return (
-    <Modal open={open} onOpenChange={(v) => !v && onClose()} title={title} maxWidth="max-w-2xl">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+    <Modal open={open} onOpenChange={(v) => !v && onClose()} title={title} maxWidth="sm:max-w-2xl">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           {allowRecipes && (
-            <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 text-xs">
+            <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1 text-sm">
               <button
                 type="button"
                 onClick={() => setTab('foods')}
-                className={`rounded-md px-3 py-1 font-medium cursor-pointer ${
+                className={`min-h-[36px] rounded-lg px-3 py-1 font-semibold cursor-pointer ${
                   tab === 'foods'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-2xs'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-xs'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                Alimentos (TACO + Meus)
+                Alimentos
               </button>
               <button
                 type="button"
                 onClick={() => setTab('recipes')}
-                className={`rounded-md px-3 py-1 font-medium cursor-pointer ${
+                className={`min-h-[36px] rounded-lg px-3 py-1 font-semibold cursor-pointer ${
                   tab === 'recipes'
-                    ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-2xs'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-xs'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                Receitas / Marmitas ({recipes.length})
+                Receitas ({recipes.length})
               </button>
             </div>
           )}
 
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-muted)]" />
             <input
               type="text"
               autoFocus
@@ -103,53 +111,53 @@ export function FoodPickerModal({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={
                 tab === 'foods'
-                  ? 'Buscar na TACO sem acento (ex.: frango peito, arroz, feijao, whey)...'
+                  ? 'Buscar sem acento (ex.: frango, arroz, feijao, tapioca, whey)...'
                   : 'Buscar receita / marmita...'
               }
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 py-2 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 py-2 text-sm text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
             />
           </div>
         </div>
 
-        <div className="max-h-[55vh] space-y-1.5 overflow-y-auto pr-1">
+        <div className="max-h-[55dvh] space-y-2 overflow-y-auto pr-1">
           {tab === 'foods' ? (
             loading ? (
-              <div className="py-8 text-center text-xs text-[var(--text-muted)]">Buscando...</div>
+              <div className="py-10 text-center text-sm text-[var(--text-muted)]">Buscando...</div>
             ) : results.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+              <div className="py-10 text-center text-sm text-[var(--text-muted)]">
                 Nenhum alimento encontrado para "{query}".
               </div>
             ) : (
               results.map((food) => {
                 const grams = gramsByFood[food.id] ?? food.servingSizeG ?? 100;
                 const factor = grams / 100;
+                const srcLabel = getFoodSourceLabel(food);
                 return (
                   <div
                     key={food.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-light)] bg-[var(--bg)] px-3 py-2 text-xs hover:border-[var(--border)]"
+                    className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg)] p-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-[200px] flex-1">
-                      <div className="flex items-center gap-1.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-[var(--text)]">{food.name}</span>
                         <span
-                          className={`rounded px-1.5 py-0.2 text-[9.5px] font-semibold ${
-                            food.source === 'custom'
-                              ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
-                              : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            food.source === 'taco'
+                              ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                              : 'bg-[var(--primary-soft)] text-[var(--primary)]'
                           }`}
                         >
-                          {food.source === 'custom' ? 'Personalizado' : 'TACO'}
+                          {srcLabel}
                         </span>
                       </div>
-                      <div className="mt-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
-                        {Math.round(food.kcal * factor)} kcal · P{' '}
+                      <div className="mt-1 text-xs tabular-nums text-[var(--text-secondary)]">
+                        <strong>{Math.round(food.kcal * factor)} kcal</strong> · P{' '}
                         {(food.proteinG * factor).toFixed(1)}g · C{' '}
                         {(food.carbsG * factor).toFixed(1)}g · G {(food.fatG * factor).toFixed(1)}g
-                        <span className="ml-1.5 text-[var(--text-muted)]">({food.category})</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center justify-end gap-2">
                       <input
                         type="number"
                         min={1}
@@ -161,16 +169,16 @@ export function FoodPickerModal({
                             [food.id]: Math.max(1, Number(e.target.value) || 1),
                           }))
                         }
-                        className="w-16 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-1 text-center text-xs text-[var(--text)]"
+                        className="min-h-[40px] w-20 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-center text-sm font-semibold text-[var(--text)]"
                       />
-                      <span className="text-[11px] text-[var(--text-muted)]">g</span>
+                      <span className="text-xs text-[var(--text-muted)]">g</span>
                       <button
                         type="button"
                         onClick={() => onPick({ itemType: 'food', food, grams })}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
                       >
-                        <Plus className="h-3 w-3" />
-                        Add
+                        <Plus className="h-4 w-4" />
+                        Adicionar
                       </button>
                     </div>
                   </div>
@@ -178,8 +186,8 @@ export function FoodPickerModal({
               })
             )
           ) : filteredRecipes.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-              Nenhuma receita encontrada.
+            <div className="py-10 text-center text-sm text-[var(--text-muted)]">
+              Nenhuma receita cadastrada ainda.
             </div>
           ) : (
             filteredRecipes.map((rec) => {
@@ -188,18 +196,18 @@ export function FoodPickerModal({
               return (
                 <div
                   key={rec.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-light)] bg-[var(--bg)] px-3 py-2 text-xs hover:border-[var(--border)]"
+                  className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg)] p-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-[200px] flex-1">
+                  <div className="min-w-0 flex-1">
                     <div className="font-semibold text-[var(--text)]">{rec.name}</div>
-                    <div className="mt-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
+                    <div className="mt-1 text-xs tabular-nums text-[var(--text-secondary)]">
                       {Math.round(rec.perServing.kcal * servings)} kcal · P{' '}
                       {(rec.perServing.proteinG * servings).toFixed(1)}g · C{' '}
                       {(rec.perServing.carbsG * servings).toFixed(1)}g · G{' '}
                       {(rec.perServing.fatG * servings).toFixed(1)}g · ~{grams}g
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center justify-end gap-2">
                     <input
                       type="number"
                       min={0.25}
@@ -211,16 +219,16 @@ export function FoodPickerModal({
                           [rec.id]: Math.max(0.25, Number(e.target.value) || 1),
                         }))
                       }
-                      className="w-16 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-1 text-center text-xs text-[var(--text)]"
+                      className="min-h-[40px] w-20 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-center text-sm font-semibold text-[var(--text)]"
                     />
-                    <span className="text-[11px] text-[var(--text-muted)]">porção</span>
+                    <span className="text-xs text-[var(--text-muted)]">porção</span>
                     <button
                       type="button"
                       onClick={() => onPick({ itemType: 'recipe', recipe: rec, servings, grams })}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+                      className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
                     >
-                      <Plus className="h-3 w-3" />
-                      Add
+                      <Plus className="h-4 w-4" />
+                      Adicionar
                     </button>
                   </div>
                 </div>

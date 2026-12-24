@@ -44,12 +44,13 @@ interface CalendarModuleProps {
 export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
   const { toast } = useToast();
   const [state, setState] = useState<CalendarState | null>(null);
-  const [subView, setSubView] = useState<CalendarSubView>('compare');
+  const [subView, setSubView] = useState<CalendarSubView>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'week' : 'compare'
+  );
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [undoStack, setUndoStack] = useState<string[]>([]);
 
-  // Modals & Drawers
   const [blockModal, setBlockModal] = useState<BlockModalInitial | null>(null);
   const [routineModal, setRoutineModal] = useState<{ open: boolean; routine: Routine | null }>({
     open: false,
@@ -58,12 +59,10 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [unifiedDayKey, setUnifiedDayKey] = useState<WeekDayKey | null>(null);
 
-  // Integration lookups (workouts + diets)
   const [weekIntegration, setWeekIntegration] = useState<UnifiedWeekOverview | null>(null);
   const [workoutPlans, setWorkoutPlans] = useState<WorkoutPlanWithVolume[]>([]);
   const [dietTemplates, setDietTemplates] = useState<DietTemplate[]>([]);
 
-  // Floating drag pill (for Task Bank & Day Template drag)
   const [floatingPill, setFloatingPill] = useState<{
     x: number;
     y: number;
@@ -89,7 +88,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
       setWeekIntegration(weekInt);
       setWorkoutPlans(plans);
       setDietTemplates(diets);
-      document.documentElement.style.setProperty('--hour-h', `${cal.settings.hourHeight || 58}px`);
+      document.documentElement.style.setProperty('--hour-h', `${cal.settings.hourHeight || 62}px`);
     } catch (err) {
       toast(`Erro ao carregar calendário: ${(err as Error).message}`, 'error');
     }
@@ -99,7 +98,6 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     void loadAll();
   }, [loadAll]);
 
-  // Reload on SSE updates (skipping immediately after our own save)
   useEffect(() => {
     if (syncTick === 0) return;
     if (Date.now() - lastLocalSaveAtRef.current < 900) return;
@@ -113,7 +111,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
         setUndoStack((prev) => [...prev.slice(-29), snapshot]);
       }
       setState(next);
-      document.documentElement.style.setProperty('--hour-h', `${next.settings.hourHeight || 58}px`);
+      document.documentElement.style.setProperty('--hour-h', `${next.settings.hourHeight || 62}px`);
       lastLocalSaveAtRef.current = Date.now();
       try {
         await calendarApi.putState({
@@ -142,7 +140,6 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     await commitState(parsed, 'Alteração desfeita', false);
   }, [undoStack, commitState]);
 
-  // Ctrl+Z shortcut
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -409,7 +406,6 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     );
   };
 
-  // Dragging a Day Template onto a Weekday column
   const handleStartTemplateDrag = (
     e: React.PointerEvent,
     routine: Routine,
@@ -492,7 +488,6 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     window.addEventListener('pointercancel', onUp);
   };
 
-  // Dragging a Task Bank item onto any routine column
   const handleStartTaskDrag = (e: React.PointerEvent, task: TaskBankItem) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if ((e.target as HTMLElement).closest('button')) return;
@@ -541,7 +536,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
         const rect = found.getBoundingClientRect();
         const startH = cur.settings.startHour ?? 5;
         const endH = cur.settings.endHour ?? 23;
-        const hourH = cur.settings.hourHeight || 58;
+        const hourH = cur.settings.hourHeight || 62;
         const step = cur.settings.snapMinutes || 10;
         const y = ev.clientY - rect.top;
         let s = snapMin(startH * 60 + (y / hourH) * 60 - task.duration / 2, step);
@@ -653,7 +648,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
 
   if (!state) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
+      <div className="flex h-full items-center justify-center text-base text-[var(--text-secondary)]">
         Carregando calendário...
       </div>
     );
@@ -670,7 +665,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Calendar sub-header */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg)] px-3 py-2">
+      <div className="no-print flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5 md:px-5">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -678,17 +673,18 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
               if (window.innerWidth < 1024) setMobileSidebarOpen((v) => !v);
               else setSidebarOpen((v) => !v);
             }}
-            title="Mostrar/ocultar barra lateral"
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
+            title="Templates, tarefas e configurações"
+            aria-label="Abrir painel lateral"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
           >
-            <PanelLeft className="h-4 w-4" />
+            <PanelLeft className="h-4.5 w-4.5" />
           </button>
 
-          <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5">
+          <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1">
             {(
               [
-                ['compare', 'Comparar'],
                 ['week', 'Semana'],
+                ['compare', 'Comparar'],
                 ['summary', 'Resumo'],
               ] as const
             ).map(([key, label]) => (
@@ -696,9 +692,9 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
                 key={key}
                 type="button"
                 onClick={() => setSubView(key)}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                className={`min-h-[34px] rounded-lg px-3.5 py-1.5 text-sm font-semibold transition cursor-pointer ${
                   subView === key
-                    ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-2xs'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--primary)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                 }`}
               >
@@ -714,9 +710,9 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
             disabled={undoStack.length === 0}
             onClick={() => void handleUndo()}
             title="Desfazer (Ctrl+Z)"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
-            <Undo2 className="h-3.5 w-3.5" />
+            <Undo2 className="h-4 w-4" />
             <span className="hidden sm:inline">Desfazer</span>
           </button>
 
@@ -724,10 +720,10 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
             type="button"
             onClick={() => window.print()}
             title="Imprimir ou salvar em PDF (A4 paisagem)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
-            <Printer className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">PDF / Imprimir</span>
+            <Printer className="h-4 w-4" />
+            <span>PDF / Imprimir</span>
           </button>
         </div>
       </div>
@@ -760,92 +756,110 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
         {mobileSidebarOpen && (
           <div
             onClick={() => setMobileSidebarOpen(false)}
-            className="no-print fixed inset-0 z-30 bg-black/40 lg:hidden"
+            className="no-print fixed inset-0 z-40 bg-black/50 lg:hidden"
           />
         )}
 
         {/* Sidebar */}
         <aside
-          className={`no-print flex w-[276px] shrink-0 flex-col gap-5 overflow-y-auto border-r border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 transition-all ${
+          className={`no-print flex w-[300px] max-w-[86vw] shrink-0 flex-col gap-5 overflow-y-auto border-r border-[var(--border)] bg-[var(--bg-elevated)] p-4 transition-all ${
             mobileSidebarOpen
-              ? 'fixed inset-y-0 left-0 z-40 shadow-2xl lg:static lg:shadow-none'
+              ? 'fixed inset-y-0 left-0 z-50 shadow-2xl lg:static lg:shadow-none'
               : 'hidden'
           } ${sidebarOpen ? 'lg:flex' : 'lg:hidden'}`}
         >
+          <div className="flex items-center justify-between lg:hidden">
+            <span className="text-base font-bold text-[var(--text)]">Templates & Grade</span>
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(false)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-[var(--bg-hover)] cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => {
               const firstRt = visibleRoutines[0] || state.routines[0];
+              setMobileSidebarOpen(false);
               if (firstRt) setBlockModal({ routineId: firstRt.id, start: '09:00', end: '10:00' });
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text)] shadow-xs hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[var(--primary-hover)] cursor-pointer"
           >
-            <Plus className="h-4 w-4 text-[var(--primary)]" />
+            <Plus className="h-4.5 w-4.5" />
             Novo bloco
           </button>
 
           {/* Templates checklist */}
-          <section className="space-y-2">
+          <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                Templates de Dia
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                Templates de dia
               </h2>
               <button
                 type="button"
-                onClick={() => setRoutineModal({ open: true, routine: null })}
-                className="text-xs font-semibold text-[var(--primary)] hover:underline cursor-pointer"
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  setRoutineModal({ open: true, routine: null });
+                }}
+                className="text-sm font-semibold text-[var(--primary)] hover:underline cursor-pointer"
               >
                 + Novo
               </button>
             </div>
-            <p className="text-[11px] leading-snug text-[var(--text-muted)]">
-              Marque para comparar ou arraste para um dia na aba Semana
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+              Marque para comparar ou arraste para um dia na aba Semana.
             </p>
             <ul className="space-y-1">
               {state.routines.map((rt) => (
                 <li
                   key={rt.id}
-                  className="group flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 hover:bg-[var(--bg-hover)]"
+                  className="group flex min-h-[44px] items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-[var(--bg-hover)]"
                 >
                   <span
                     onPointerDown={(e) => handleStartTemplateDrag(e, rt, false)}
                     title="Arraste para aplicar em um dia da semana"
-                    className="cursor-grab text-[var(--text-muted)] hover:text-[var(--text)] active:cursor-grabbing"
+                    className="hidden sm:inline cursor-grab text-[var(--text-muted)] hover:text-[var(--text)] active:cursor-grabbing"
                   >
-                    <GripVertical className="h-3.5 w-3.5" />
+                    <GripVertical className="h-4 w-4" />
                   </span>
                   <input
                     type="checkbox"
                     checked={rt.visible}
                     onChange={(e) => handleToggleRoutineVisible(rt.id, e.target.checked)}
                     style={{ accentColor: rt.color || '#1a73e8' }}
-                    className="h-3.5 w-3.5 cursor-pointer rounded"
+                    className="h-4 w-4 cursor-pointer rounded"
                   />
                   <div
                     onClick={() => handleToggleRoutineVisible(rt.id, !rt.visible)}
                     className="min-w-0 flex-1 cursor-pointer"
                   >
-                    <div className="truncate text-xs font-medium text-[var(--text)]">{rt.name}</div>
-                    <div className="truncate text-[10px] text-[var(--text-muted)]">
+                    <div className="truncate text-sm font-medium text-[var(--text)]">{rt.name}</div>
+                    <div className="truncate text-xs text-[var(--text-muted)]">
                       {rt.subtitle || `${rt.blocks.length} blocos`}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center opacity-70 group-hover:opacity-100">
+                  <div className="flex shrink-0 items-center gap-0.5">
                     <button
                       type="button"
                       onClick={() => handleDuplicateRoutine(rt.id)}
                       title="Duplicar"
-                      className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                     >
-                      <Copy className="h-3 w-3" />
+                      <Copy className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setRoutineModal({ open: true, routine: rt })}
+                      onClick={() => {
+                        setMobileSidebarOpen(false);
+                        setRoutineModal({ open: true, routine: rt });
+                      }}
                       title="Editar template"
-                      className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                     >
-                      <Pencil className="h-3 w-3" />
+                      <Pencil className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </li>
@@ -854,22 +868,22 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
           </section>
 
           {/* Task Bank */}
-          <section className="space-y-2">
+          <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                Banco de Tarefas
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                Banco de tarefas
               </h2>
               <button
                 type="button"
-                onClick={() => setTaskModalOpen(true)}
-                className="text-xs font-semibold text-[var(--primary)] hover:underline cursor-pointer"
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  setTaskModalOpen(true);
+                }}
+                className="text-sm font-semibold text-[var(--primary)] hover:underline cursor-pointer"
               >
                 + Tarefa
               </button>
             </div>
-            <p className="text-[11px] leading-snug text-[var(--text-muted)]">
-              Arraste para dentro de qualquer horário
-            </p>
             <div className="space-y-1.5">
               {state.taskBank.map((tsk) => {
                 const cat = catMap.get(tsk.categoryId) ?? {
@@ -881,12 +895,12 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
                   <div
                     key={tsk.id}
                     onPointerDown={(e) => handleStartTaskDrag(e, tsk)}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs shadow-2xs hover:border-[var(--primary)] cursor-grab active:cursor-grabbing"
-                    style={{ borderLeftWidth: 3, borderLeftColor: cat.color }}
+                    className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm shadow-2xs hover:border-[var(--primary)] cursor-grab active:cursor-grabbing"
+                    style={{ borderLeftWidth: 4, borderLeftColor: cat.color }}
                   >
                     <div className="min-w-0">
                       <div className="truncate font-medium text-[var(--text)]">{tsk.title}</div>
-                      <div className="truncate text-[10px] text-[var(--text-muted)]">
+                      <div className="truncate text-xs text-[var(--text-muted)]">
                         {fmtDur(tsk.duration)} · {cat.name}
                       </div>
                     </div>
@@ -894,9 +908,9 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
                       type="button"
                       onClick={() => handleDeleteTask(tsk.id)}
                       title="Remover"
-                      className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
                 );
@@ -905,17 +919,17 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
           </section>
 
           {/* Settings */}
-          <section className="space-y-2 border-t border-[var(--border-light)] pt-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              Grade & Exibição
+          <section className="space-y-2.5 border-t border-[var(--border-light)] pt-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              Grade e exibição
             </h2>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-[11px] text-[var(--text-secondary)]">
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
                 <span>Início</span>
                 <select
                   value={state.settings.startHour}
                   onChange={(e) => handleSettingChange({ startHour: Number(e.target.value) })}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)]"
+                  className="min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-sm text-[var(--text)]"
                 >
                   {Array.from({ length: 13 }, (_, h) => (
                     <option key={h} value={h}>
@@ -924,12 +938,12 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
                   ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-[11px] text-[var(--text-secondary)]">
+              <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
                 <span>Fim</span>
                 <select
                   value={state.settings.endHour}
                   onChange={(e) => handleSettingChange({ endHour: Number(e.target.value) })}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)]"
+                  className="min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-sm text-[var(--text)]"
                 >
                   {Array.from({ length: 7 }, (_, idx) => 18 + idx).map((h) => (
                     <option key={h} value={h}>
@@ -938,12 +952,12 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
                   ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-[11px] text-[var(--text-secondary)]">
+              <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
                 <span>Encaixe</span>
                 <select
                   value={state.settings.snapMinutes}
                   onChange={(e) => handleSettingChange({ snapMinutes: Number(e.target.value) })}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)]"
+                  className="min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-sm text-[var(--text)]"
                 >
                   <option value={5}>5 min</option>
                   <option value={10}>10 min</option>
@@ -951,24 +965,19 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
                   <option value={30}>30 min</option>
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-[11px] text-[var(--text-secondary)]">
+              <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
                 <span>Zoom</span>
                 <select
                   value={state.settings.hourHeight}
                   onChange={(e) => handleSettingChange({ hourHeight: Number(e.target.value) })}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)]"
+                  className="min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-sm text-[var(--text)]"
                 >
-                  <option value={44}>Compacto</option>
-                  <option value={58}>Normal</option>
-                  <option value={74}>Amplo</option>
+                  <option value={48}>Compacto</option>
+                  <option value={62}>Normal</option>
+                  <option value={78}>Amplo</option>
                 </select>
               </label>
             </div>
-            <p className="text-[10.5px] leading-relaxed text-[var(--text-muted)]">
-              Dica: clique no vazio para criar, arraste para mover, segure{' '}
-              <kbd className="rounded border border-[var(--border)] px-1 text-[10px]">Alt</kbd> para
-              duplicar e puxe as bordas para redimensionar.
-            </p>
           </section>
         </aside>
 
@@ -1008,7 +1017,6 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
         })}
       </div>
 
-      {/* Floating drag pill */}
       {floatingPill && (
         <div
           className="cal-floating-pill"
@@ -1022,7 +1030,6 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
         </div>
       )}
 
-      {/* Modals & Drawer */}
       <BlockModal
         open={Boolean(blockModal)}
         initial={blockModal}

@@ -20,23 +20,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((prev) => [...prev, { id, message, variant }]);
     setTimeout(() => {
       setItems((prev) => prev.filter((x) => x.id !== id));
-    }, 2800);
+    }, 3000);
   }, []);
 
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
       <div
-        className="no-print pointer-events-none fixed bottom-4 right-4 z-[9999] flex flex-col gap-2"
+        className="no-print pointer-events-none fixed bottom-20 left-4 right-4 z-[9999] flex flex-col items-center gap-2 md:bottom-5 md:left-auto md:right-5 md:items-end"
         aria-live="polite"
       >
         {items.map((item) => (
           <div
             key={item.id}
-            className={`pointer-events-auto rounded-lg px-4 py-2.5 text-xs font-medium shadow-lg border ${
+            className={`pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium shadow-xl border ${
               item.variant === 'error'
                 ? 'bg-[var(--danger)] text-white border-transparent'
-                : 'bg-[#202124] text-white border-white/10'
+                : 'bg-[#1c2129] text-white border-white/10'
             }`}
           >
             {item.message}

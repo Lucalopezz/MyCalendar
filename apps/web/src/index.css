@@ -1,47 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #ffffff;
-  --bg-subtle: #f8fafd;
+  color-scheme: light;
+  --bg: #f5f7fa;
+  --bg-subtle: #edf1f6;
   --bg-elevated: #ffffff;
-  --bg-hover: #eef2f7;
-  --border: #dadce0;
-  --border-light: #eceff1;
-  --text: #1f1f1f;
-  --text-secondary: #5f6368;
-  --text-muted: #80868b;
+  --bg-hover: #e7ecf3;
+  --border: #d8dee7;
+  --border-light: #e9edf3;
+  --text: #161d26;
+  --text-secondary: #4e5968;
+  --text-muted: #768291;
   --primary: #1a73e8;
   --primary-hover: #1557b0;
   --primary-soft: #e8f0fe;
-  --danger: #d93025;
-  --danger-soft: #fce8e6;
+  --danger: #c92a2a;
+  --danger-soft: #fdecec;
   --success: #0b8043;
   --success-soft: #e6f4ea;
-  --warn: #e67c00;
-  --warn-soft: #fef7e0;
-  --hour-h: 58px;
-  --gutter-w: 56px;
+  --warn: #c76b00;
+  --warn-soft: #fff4e0;
+  --hour-h: 62px;
+  --gutter-w: 58px;
 }
 
 [data-theme="dark"] {
-  --bg: #131314;
-  --bg-subtle: #1b1c1e;
-  --bg-elevated: #202124;
-  --bg-hover: #2b2d31;
-  --border: #3c4043;
-  --border-light: #282a2d;
-  --text: #e8eaed;
-  --text-secondary: #9aa0a6;
-  --text-muted: #787e85;
-  --primary: #8ab4f8;
-  --primary-hover: #aecbfa;
-  --primary-soft: rgba(138, 180, 248, 0.14);
-  --danger: #f28b82;
-  --danger-soft: rgba(242, 139, 130, 0.15);
-  --success: #81c995;
-  --success-soft: rgba(129, 201, 149, 0.14);
-  --warn: #fdd663;
-  --warn-soft: rgba(253, 214, 99, 0.14);
+  color-scheme: dark;
+  --bg: #0f1216;
+  --bg-subtle: #161a20;
+  --bg-elevated: #1c2129;
+  --bg-hover: #252c37;
+  --border: #2f3744;
+  --border-light: #232933;
+  --text: #edf1f7;
+  --text-secondary: #a2aebf;
+  --text-muted: #7b8799;
+  --primary: #7ab3ff;
+  --primary-hover: #9bc6ff;
+  --primary-soft: rgba(122, 179, 255, 0.16);
+  --danger: #f58a8a;
+  --danger-soft: rgba(245, 138, 138, 0.16);
+  --success: #6fd396;
+  --success-soft: rgba(111, 211, 150, 0.16);
+  --warn: #f8c662;
+  --warn-soft: rgba(248, 198, 98, 0.16);
 }
 
 html, body, #root {
@@ -51,11 +53,24 @@ html, body, #root {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Custom subtle scrollbars */
+:focus-visible {
+  outline: 2.5px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Custom subtle scrollbars on desktop */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -85,7 +100,7 @@ html, body, #root {
   right: 0;
   top: 50%;
   border-top: 1px dashed var(--border-light);
-  opacity: 0.55;
+  opacity: 0.6;
   pointer-events: none;
 }
 
@@ -96,17 +111,18 @@ html, body, #root {
 }
 .cal-time-label span {
   position: absolute;
-  top: -7px;
+  top: -8px;
   right: 8px;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .cal-event-block {
   position: absolute;
-  border-radius: 6px;
-  padding: 4px 7px 4px 9px;
+  border-radius: 8px;
+  padding: 5px 8px 5px 10px;
   background: var(--blk-bg);
   border: 1px solid var(--blk-border);
   border-left: 4px solid var(--blk-accent);
@@ -115,11 +131,11 @@ html, body, #root {
   cursor: grab;
   user-select: none;
   touch-action: pan-y;
-  transition: box-shadow 0.12s ease, opacity 0.12s ease;
+  transition: box-shadow 0.14s ease, opacity 0.14s ease;
   z-index: 5;
 }
 .cal-event-block:hover {
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
   z-index: 10;
 }
 .cal-event-block.is-optional {
@@ -135,7 +151,7 @@ html, body, #root {
   position: absolute;
   left: 0;
   right: 0;
-  height: 7px;
+  height: 8px;
   cursor: ns-resize;
   z-index: 12;
 }
@@ -146,28 +162,28 @@ html, body, #root {
   position: absolute;
   left: 4px;
   right: 4px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--primary-soft);
   border: 2px dashed var(--primary);
   color: var(--primary);
-  padding: 4px 8px;
+  padding: 5px 9px;
   pointer-events: none;
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   overflow: hidden;
 }
 
 .cal-floating-pill {
   position: fixed;
   transform: translate(-50%, -120%);
-  padding: 6px 12px;
+  padding: 8px 14px;
   border-radius: 999px;
   background: var(--bg-elevated);
   border: 2px solid var(--primary);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
   pointer-events: none;
@@ -196,6 +212,7 @@ html, body, #root {
     color: #1f1f1f !important;
     height: auto !important;
     overflow: visible !important;
+    font-size: 12px !important;
   }
 
   .no-print {
