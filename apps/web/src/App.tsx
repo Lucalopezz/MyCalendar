@@ -1,6 +1,7 @@
-import { CalendarDays, Dumbbell, Moon, Sun, Utensils } from 'lucide-react';
+import { CalendarDays, Dumbbell, Moon, Sparkles, Sun, Utensils } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { CalendarModule } from './components/calendar/CalendarModule';
+import { AiShareModal } from './components/ui/AiShareModal';
 import { useToast } from './components/ui/Toast';
 import { useLiveSync, type LiveSyncEvent } from './lib/api';
 
@@ -34,6 +35,7 @@ export function App() {
   });
 
   const [syncTicks, setSyncTicks] = useState({ calendar: 0, workouts: 0, diet: 0 });
+  const [aiShareOpen, setAiShareOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -123,6 +125,16 @@ export function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setAiShareOpen(true)}
+            title="Consultar ou copiar dados para IA (Gemini / ChatGPT)"
+            aria-label="Consultar com IA"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
+          >
+            <Sparkles className="h-4 w-4 text-[var(--primary)]" />
+            <span className="hidden sm:inline">IA</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             title="Alternar tema claro/escuro"
             aria-label="Alternar tema"
@@ -178,6 +190,7 @@ export function App() {
           );
         })}
       </nav>
+      <AiShareModal open={aiShareOpen} onClose={() => setAiShareOpen(false)} />
     </div>
   );
 }
