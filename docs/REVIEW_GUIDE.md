@@ -9,6 +9,8 @@ Este guia foi montado para você revisar com calma tudo o que foi construído na
 ### Passo 1 — Estrutura do Monorepo e Configurações
 Comece entendendo como os 3 pacotes (`shared`, `server`, `web`) se conversam via `pnpm workspaces`:
 
+- [AGENTS.md](../AGENTS.md) — Regras de arquitetura, tipagem nomeada, separação `services`/`utils`, docblocks, commits e fluxo de PR/release.
+- [docs/versionamento.md](versionamento.md) — Política de versionamento semântico (`v1.0.0`) e automação na `main`.
 - [package.json](../package.json) — Scripts globais (`build`, `typecheck`, `test`, `start`, `dev:server`, `dev:web`).
 - [pnpm-workspace.yaml](../pnpm-workspace.yaml) — Declaração dos workspaces (`packages/*`, `apps/*`) e `onlyBuiltDependencies: [esbuild]`.
 - [tsconfig.base.json](../tsconfig.base.json) — Configuração strict compartilhada do TypeScript.
@@ -38,8 +40,8 @@ Aqui está toda a camada de persistência rodando sem dependências C++ externas
    - `003_diet_taco_module`: `foods`, tabela virtual **`foods_fts` (FTS5 com `remove_diacritics 2`)** + triggers de sincronização automática, `recipes`, `recipe_ingredients`, `nutrition_goals`, `diet_templates`, `diet_meals`, `diet_meal_items`.
 4. [apps/server/src/db/backup.ts](../apps/server/src/db/backup.ts) — Backup atômico periódico com `VACUUM INTO` em `data/backups/` (mantendo os 20 últimos).
 5. [apps/server/src/db/importLegacy.ts](../apps/server/src/db/importLegacy.ts) — Importa automaticamente seu `data/routines.json` (ou `data/routines.example.json`) na 1ª inicialização.
-6. [apps/server/src/db/seedWorkouts.ts](../apps/server/src/db/seedWorkouts.ts) — Seed dos **16 grupamentos musculares**, todos os **127 exercícios** da sua lista (70 já realizados marcados com `performed: true` + 57 adicionais) e 2 planos iniciais comparáveis (*Upper/Lower 4x* e *Push/Pull/Legs*).
-7. [apps/server/src/db/seedDiet.ts](../apps/server/src/db/seedDiet.ts) + [apps/server/data/taco.json](../apps/server/data/taco.json) — Seed offline dos **597 alimentos da Tabela TACO 4ª Ed.**, suplementos iniciais (*Whey*, *Creatina*, *Pasta de Amendoim*), 1 marmita composta e 2 templates de dieta (*Dia de Treino* vs *Dia de Descanso*) já vinculados aos templates de dia do calendário.
+6. [apps/server/src/db/seedWorkouts.ts](../apps/server/src/db/seedWorkouts.ts) — Seed dos **16 grupamentos musculares**, todos os **139 exercícios** (82 já realizados no Hevy marcados com `performed: true` + 57 adicionais) e os 4 splits reais de 2026 (*Upper/Lower Atual Dez 2026*, *Variação Aielo*, *PPL + Upper Nov 2026* e *Upper/Lower Especialização Costas Nov 2026*).
+7. [apps/server/src/db/seedDiet.ts](../apps/server/src/db/seedDiet.ts) + [apps/server/data/taco.json](../apps/server/data/taco.json) — Seed offline dos **597 alimentos da Tabela TACO 4ª Ed.**, 6 alimentos complementares com fontes oficiais citadas (TBCA USP / Growth Supplements) e os 4 templates reais de progressão de dieta (*Cutting 1*, *Incremento 1*, *Redistribuição de Proteína* e *Reverse — Incremento 2*).
 8. [apps/server/src/db/index.ts](../apps/server/src/db/index.ts) — Orquestrador `initDatabase()`.
 
 ---
@@ -54,10 +56,16 @@ Arquitetura em camadas limpas com **Node HTTP nativo** (sem Express/Fastify):
   - [apps/server/src/http/errors.ts](../apps/server/src/http/errors.ts) — `HttpError`, `badRequest`, `notFound`.
 - **Repositories (`apps/server/src/repositories/` — SQL isolado):**
   - [calendarRepo.ts](../apps/server/src/repositories/calendarRepo.ts) · [workoutsRepo.ts](../apps/server/src/repositories/workoutsRepo.ts) · [dietRepo.ts](../apps/server/src/repositories/dietRepo.ts) · [integrationRepo.ts](../apps/server/src/repositories/integrationRepo.ts)
-- **Services (`apps/server/src/services/` — regras de negócio):**
-  - [calendarService.ts](../apps/server/src/services/calendarService.ts) — Cálculo de tempo ocupado/livre na janela acordado e exportação Markdown.
-  - [workoutsService.ts](../apps/server/src/services/workoutsService.ts) — Cálculo de volume semanal (`directSets` 1.0 + `secondarySets` fracionado por exercício + classificação `below`/`optimal`/`above`).
-  - [dietService.ts](../apps/server/src/services/dietService.ts) — Cálculo de macros por alimento/receita/refeição/dia e `g/kg` corporal.
+- **Utilitários & Cálculos Puros (`apps/server/src/utils/` — separados dos Services):**
+  - [time.ts](../apps/server/src/utils/time.ts) — Parse/formatação de horários e durações.
+  - [calendar.ts](../apps/server/src/utils/calendar.ts) — Normalização de blocos, cálculo de tempo ocupado/livre e formatador Markdown.
+  - [workoutVolume.ts](../apps/server/src/utils/workoutVolume.ts) — Classificação de faixa alvo e cálculo de volume semanal (`directSets` 1.0× + `secondarySets` fracionado).
+  - [nutrition.ts](../apps/server/src/utils/nutrition.ts) — Operações de nutrientes e hidratação de receitas e templates de dieta (`g/kg`).
+  - [fts.ts](../apps/server/src/utils/fts.ts) — Sanitização e construção de queries de prefixo para SQLite FTS5.
+- **Services (`apps/server/src/services/` — orquestração e regras de negócio):**
+  - [calendarService.ts](../apps/server/src/services/calendarService.ts) — Gestão de estado, rotinas, blocos, tarefas e delegação dos cálculos para `utils/calendar.ts`.
+  - [workoutsService.ts](../apps/server/src/services/workoutsService.ts) — Gestão de músculos, exercícios, planos, clonagem de splits e sessões.
+  - [dietService.ts](../apps/server/src/services/dietService.ts) — Gestão de alimentos, receitas, metas e templates de dieta.
   - [integrationService.ts](../apps/server/src/services/integrationService.ts) — Resolução híbrida (template de dia + override semanal de sessão de treino e dieta).
 - **Controllers & Routes:**
   - Controllers: [calendarController.ts](../apps/server/src/controllers/calendarController.ts) · [workoutsController.ts](../apps/server/src/controllers/workoutsController.ts) · [dietController.ts](../apps/server/src/controllers/dietController.ts) · [integrationController.ts](../apps/server/src/controllers/integrationController.ts)
