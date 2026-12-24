@@ -4,7 +4,7 @@ import { type Db, openDatabase } from './connection.js';
 import { importLegacyCalendarIfEmpty } from './importLegacy.js';
 import { runMigrations } from './migrations.js';
 import { seedDiet, seedDietIfEmpty } from './seedDiet.js';
-import { seedWorkouts, seedWorkoutsIfEmpty } from './seedWorkouts.js';
+import { replaceWrong2024SplitsWithNov2026, seedWorkouts, seedWorkoutsIfEmpty } from './seedWorkouts.js';
 
 export interface DatabaseContext {
   db: Db;
@@ -46,6 +46,7 @@ export function initDatabase(config: AppConfig): DatabaseContext {
   seedWorkoutsIfEmpty(db);
   seedDietIfEmpty(db, config.tacoDataPath);
   upgradeLegacyPlaceholderSeeds(db, config.tacoDataPath);
+  replaceWrong2024SplitsWithNov2026(db);
 
   const backup = new BackupManager(db, config.dbPath, config.backupDir);
   return { db, backup };

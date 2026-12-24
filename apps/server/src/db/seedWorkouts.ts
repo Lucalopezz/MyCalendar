@@ -75,6 +75,7 @@ const EXERCISES: ExerciseSeed[] = [
   { id: 'ex_remadas_dobradas_barra', name: 'Remadas Dobradas (Barra)', primary: 'upper_back', secondary: ['dorsais', 'biceps', 'lombar'], equipment: 'Barra', performed: true },
   { id: 'ex_puxada_bracos_esticados', name: 'Puxada com Braços Esticados (Corda)', primary: 'dorsais', secondary: ['triceps'], equipment: 'Cabo / Corda', performed: true },
   { id: 'ex_encolhimento_halter', name: 'Encolhimento (Halter)', primary: 'upper_back', secondary: ['antebraco'], equipment: 'Halter', notes: 'Foco em trapézio superior', performed: true },
+  { id: 'ex_kelso_shrug', name: 'Kelso Shrug', primary: 'upper_back', secondary: ['antebraco'], equipment: 'Máquina / Barra', notes: 'Retração escapular focada em trapézio médio e romboides', performed: true },
 
   // Shoulders
   { id: 'ex_desenv_ombros_halter', name: 'Desenvolvimento de Ombros (Halter)', primary: 'deltoide_anterior', secondary: ['deltoide_lateral', 'triceps'], equipment: 'Halter', performed: true },
@@ -322,169 +323,161 @@ const REAL_PLANS: PlanSeed[] = [
     },
   },
 
-  // 2. Previous split — Torso / Limbs (Jan 2026)
+  // 2. PPL + Upper — November 22, 2026 (4 sessions: Pull+Ham, Push, Legs Quad, Upper)
   {
-    id: 'wp_torso_limbs',
-    name: 'Torso / Limbs (Jan 2026)',
-    subtitle: 'Tronco em 2 sessões + Pernas e braços nos dias de Limbs',
+    id: 'wp_ppl_upper_nov26',
+    name: 'PPL + Upper (Nov 2026)',
+    subtitle: '4 sessões: Pull + Hamstrings, Push, Legs (Quad) e Upper — 14 séries diretas de costas',
     active: false,
     sessions: [
       {
-        id: 'ws_tl_t1',
-        name: 'Torso 1',
-        subtitle: 'Peito + Costas + Ombros (14 séries)',
+        id: 'ws_pplu26_pull',
+        name: 'Pull + Hamstrings',
+        subtitle: 'Costas + Posterior de coxa + Panturrilha sentado (17 séries)',
         color: '#00897b',
         exercises: [
-          ['ex_supino_inclinado_barra', 2, '6-10', 120],
-          ['ex_puxada_alta_polia', 2, '8-12', 90],
-          ['ex_remada_corda_sentado', 2, '8-12', 90],
-          ['ex_voador_pec_deck', 2, '8-12', 75],
-          ['ex_puxada_bracos_esticados', 2, '10-12', 75],
-          ['ex_elev_lateral_cabo', 2, '10-15', 60],
-          ['ex_aberturas_invertidas_corda', 2, '10-15', 60],
+          ['ex_puxada_alta_cabo', 3, '8-12', 120, 'Wide-grip pulldown'],
+          ['ex_remada_barra_t_apoio', 2, '6-10', 120, 'Chest-supported T-bar row'],
+          ['ex_kelso_shrug', 2, '8-12', 90, 'Kelso shrug'],
+          ['ex_puxada_polia_uni', 2, '8-12', 90, 'Unilateral high-cable pulldown'],
+          ['ex_rdl_barra', 2, '6-10', 150, 'Romanian deadlift'],
+          ['ex_cadeira_flexora', 3, '8-12', 90, 'Leg curl'],
+          ['ex_panturrilha_sentado_elev', 3, '10-15', 60, 'Seated calf raise'],
         ],
       },
       {
-        id: 'ws_tl_l1',
-        name: 'Limbs 1',
-        subtitle: 'Pernas + Tríceps + Bíceps (13 séries)',
-        color: '#0b8043',
-        exercises: [
-          ['ex_cadeira_flexora', 2, '8-12', 90],
-          ['ex_agachamento_smith', 2, '6-10', 150],
-          ['ex_panturrilha_leg_45', 2, '10-15', 60],
-          ['ex_cadeira_extensora', 2, '10-12', 75],
-          ['ex_cadeira_adutora', 2, '10-15', 60],
-          ['ex_triceps_testa_barra', 2, '8-12', 75],
-          ['ex_rosca_direta_halter', 1, '8-12', 75],
-        ],
-      },
-      {
-        id: 'ws_tl_t2',
-        name: 'Torso 2',
-        subtitle: 'Peito + Ombros + Costas (13 séries)',
+        id: 'ws_pplu26_push',
+        name: 'Push',
+        subtitle: 'Peito + Ombros + Bíceps alternado + Tríceps unilateral (13 séries)',
         color: '#1a73e8',
         exercises: [
-          ['ex_supino_reto_barra', 2, '6-10', 120],
-          ['ex_desenv_ombros_halter', 2, '6-10', 90, 'Press de Ombros Sentado (Halter)'],
-          ['ex_puxada_uni', 2, '8-12', 90],
-          ['ex_remada_serrote', 1, '8-12', 90],
-          ['ex_remo_sentado_maq', 2, '8-12', 90],
-          ['ex_crucifixo_polia', 2, '10-15', 75],
-          ['ex_elev_lateral_sentado', 2, '10-15', 60],
+          ['ex_supino_reto_barra', 2, '6-10', 120, 'Flat bench press'],
+          ['ex_desenv_ombros_halter', 2, '6-10', 90, 'Overhead press'],
+          ['ex_voador_pec_deck', 2, '8-12', 75, 'Pec deck / fly'],
+          ['ex_crucifixo_baixo_polia', 1, '10-12', 75, 'Incline fly'],
+          ['ex_elev_lateral_halter', 2, '10-15', 60, 'Lateral raise'],
+          ['ex_rosca_direta_halter', 2, '8-12', 75, 'Alternating dumbbell curl'],
+          ['ex_triceps_polia_uni', 2, '8-12', 75, 'Unilateral triceps pushdown'],
         ],
       },
       {
-        id: 'ws_tl_l2',
-        name: 'Limbs 2',
-        subtitle: 'Posterior + Quad + Braços (10 séries)',
-        color: '#e67c00',
+        id: 'ws_pplu26_legs',
+        name: 'Legs (Quad focus)',
+        subtitle: 'Ênfase em quadríceps + adutor/abdutor + panturrilha (15 séries)',
+        color: '#0b8043',
         exercises: [
-          ['ex_rdl_barra', 2, '6-10', 150],
-          ['ex_leg_press_45', 2, '8-12', 120],
-          ['ex_panturrilha_leg_45', 1, '10-15', 60],
-          ['ex_mesa_flexora', 2, '8-12', 90],
-          ['ex_rosca_inclinada_halter', 2, '8-12', 75],
-          ['ex_ext_triceps_uni_cabo', 1, '8-12', 75],
+          ['ex_agachamento_hack', 2, '6-10', 150, 'Hack squat'],
+          ['ex_cadeira_flexora', 2, '8-12', 90, 'Leg curl'],
+          ['ex_leg_press_45', 2, '8-12', 120, 'Leg press'],
+          ['ex_cadeira_extensora', 2, '10-12', 75, 'Leg extension'],
+          ['ex_cadeira_adutora', 2, '10-15', 60, 'Hip adduction'],
+          ['ex_cadeira_abdutora', 2, '10-15', 60, 'Hip abduction'],
+          ['ex_panturrilha_pe_uni_maq', 3, '10-15', 60, 'Calf raise'],
+        ],
+      },
+      {
+        id: 'ws_pplu26_upper',
+        name: 'Upper',
+        subtitle: 'Costas + Peito inclinado/crossover + Ombro + Scott & Testa (16 séries)',
+        color: '#7c3aed',
+        exercises: [
+          ['ex_remada_iso_lat', 2, '8-12', 90, 'Low row (upper-back focus)'],
+          ['ex_puxador_frente_triangulo', 3, '8-12', 120, 'Triangle-grip pulldown'],
+          ['ex_supino_inclinado_halter', 2, '6-10', 120, 'Incline bench press'],
+          ['ex_crucifixo_polia', 2, '10-12', 75, 'Cable crossover'],
+          ['ex_elev_lateral_cabo', 3, '10-15', 60, 'Lateral raise'],
+          ['ex_rosca_scott_barra', 2, '8-12', 75, 'Preacher curl (Scott)'],
+          ['ex_triceps_testa_barra', 2, '8-12', 75, 'Skullcrusher'],
         ],
       },
     ],
     weekSchedule: {
-      seg: 'ws_tl_t1',
-      ter: 'ws_tl_l1',
+      seg: 'ws_pplu26_pull',
+      ter: 'ws_pplu26_push',
       qua: null,
-      qui: 'ws_tl_t2',
-      sex: 'ws_tl_l2',
+      qui: 'ws_pplu26_legs',
+      sex: 'ws_pplu26_upper',
       sab: null,
       dom: null,
     },
   },
 
-  // 3. Older split — PPL + Upper + Specialized Leg Days (2024–2025)
+  // 3. Upper / Lower — Back Specialization (Nov 28, 2026)
   {
-    id: 'wp_ppl_upper',
-    name: 'PPL + Upper (2024–2025)',
-    subtitle: '5 sessões: Push, Pull, Quad Focus, Upper e Hamstring Focus',
+    id: 'wp_ul_back_spec',
+    name: 'Upper / Lower — Especialização Costas (Nov 2026)',
+    subtitle: 'Planejamento de 28/Nov: 63 séries totais, 12 séries diretas de costas',
     active: false,
     sessions: [
       {
-        id: 'ws_pplu_push',
-        name: 'Push',
-        subtitle: 'Peito + Ombros + Tríceps (10 séries)',
-        color: '#1a73e8',
-        exercises: [
-          ['ex_supino_inclinado_barra', 2, '6-10', 120],
-          ['ex_voador_pec_deck', 2, '8-12', 75],
-          ['ex_supino_declinado_barra', 1, '6-10', 120],
-          ['ex_elev_lateral_cabo', 2, '10-15', 60],
-          ['ex_elev_frontal_halter', 1, '10-12', 60],
-          ['ex_triceps_polia_uni', 2, '8-12', 75],
-        ],
-      },
-      {
-        id: 'ws_pplu_pull',
-        name: 'Pull',
-        subtitle: 'Costas + Trapézio + Posterior Ombro + Bíceps/Antebraço (14 séries)',
+        id: 'ws_ulbs_u1',
+        name: 'Upper 1',
+        subtitle: 'Costas + Inclinado máquina + Pec Deck + Braços (17 séries)',
         color: '#00897b',
         exercises: [
-          ['ex_puxada_alta_polia', 2, '8-12', 90],
-          ['ex_remada_iso_lat', 2, '8-12', 90, 'Iso-Lateral Low Row'],
-          ['ex_remada_inclinada_apoio', 2, '8-12', 90],
-          ['ex_encolhimento_halter', 2, '10-15', 60],
-          ['ex_aberturas_invertidas_corda', 2, '10-15', 60],
-          ['ex_rosca_inclinada_halter', 2, '8-12', 75],
-          ['ex_antebraco_san_su_lenk', 2, '10-15', 60],
+          ['ex_puxada_alta_cabo', 2, '8-12', 120, 'Wide-grip pulldown'],
+          ['ex_puxada_uni', 2, '8-12', 90, 'Unilateral machine pulldown'],
+          ['ex_remada_barra_t_apoio', 2, '6-10', 120, 'Chest-supported T-bar row'],
+          ['ex_supino_inclinado_maq', 3, '6-10', 120, 'Incline machine chest press'],
+          ['ex_voador_pec_deck', 2, '8-12', 75, 'Pec deck'],
+          ['ex_elev_lateral_cabo', 2, '10-15', 60, 'Cable lateral raise'],
+          ['ex_rosca_direta_halter', 2, '8-12', 75, 'Alternating dumbbell curl'],
+          ['ex_triceps_testa_barra', 2, '8-12', 75, 'Skullcrusher'],
         ],
       },
       {
-        id: 'ws_pplu_quad',
-        name: 'Legs — Quad Focus',
-        subtitle: 'Ênfase em quadríceps e adutores (10 séries)',
+        id: 'ws_ulbs_l1',
+        name: 'Lower 1',
+        subtitle: 'Hack + Flexora + Extensora + Adutor + Panturrilha + Core (14 séries)',
         color: '#0b8043',
         exercises: [
-          ['ex_cadeira_adutora', 2, '10-15', 60],
-          ['ex_agachamento_hack', 2, '6-10', 150],
-          ['ex_panturrilha_leg_45', 2, '10-15', 60],
-          ['ex_cadeira_extensora', 2, '10-12', 75],
-          ['ex_mesa_flexora', 2, '8-12', 90],
+          ['ex_agachamento_hack', 2, '6-10', 150, 'Hack squat'],
+          ['ex_cadeira_flexora', 3, '8-12', 90, 'Seated leg curl'],
+          ['ex_cadeira_extensora', 2, '10-12', 75, 'Leg extension'],
+          ['ex_cadeira_adutora', 2, '10-15', 60, 'Hip adduction'],
+          ['ex_panturrilha_pe_uni_maq', 3, '10-15', 60, 'Standing calf raise'],
+          ['ex_abd_polia_corda', 2, '10-15', 60, 'Abdominal crunch'],
         ],
       },
       {
-        id: 'ws_pplu_upper',
-        name: 'Upper',
-        subtitle: 'Superiores completo (12 séries)',
-        color: '#7c3aed',
+        id: 'ws_ulbs_u2',
+        name: 'Upper 2',
+        subtitle: 'Triângulo + Low row + Remada aberta + Smith reto + Ombro/Braços (17 séries)',
+        color: '#1a73e8',
         exercises: [
-          ['ex_supino_reto_barra', 2, '6-10', 120],
-          ['ex_crucifixo_baixo_polia', 1, '10-12', 75],
-          ['ex_puxada_bracos_esticados', 2, '10-12', 75],
-          ['ex_puxada_uni', 2, '8-12', 90],
-          ['ex_elev_lateral_halter', 2, '10-15', 60],
-          ['ex_rosca_martelo_halter', 1, '8-12', 75],
-          ['ex_triceps_testa_halter', 2, '8-12', 75],
+          ['ex_puxador_frente_triangulo', 2, '8-12', 120, 'Triangle-grip pulldown'],
+          ['ex_remada_iso_lat', 2, '8-12', 90, 'Iso-lateral low row'],
+          ['ex_remo_sentado_maq', 2, '8-12', 90, 'Wide-grip seated row'],
+          ['ex_supino_reto_smith', 3, '6-10', 120, 'Flat Smith bench press'],
+          ['ex_desenv_ombros_maq', 2, '6-10', 90, 'Machine shoulder press'],
+          ['ex_elev_lateral_halter', 2, '10-15', 60, 'Dumbbell lateral raise'],
+          ['ex_rosca_cabo', 2, '8-12', 75, 'Cable biceps curl'],
+          ['ex_triceps_polia_uni', 2, '8-12', 75, 'Single-arm triceps pushdown'],
         ],
       },
       {
-        id: 'ws_pplu_ham',
-        name: 'Legs — Hamstring Focus',
-        subtitle: 'Ênfase em posterior de coxa e panturrilha (9 séries)',
-        color: '#d81b60',
+        id: 'ws_ulbs_l2',
+        name: 'Lower 2',
+        subtitle: 'RDL + Leg Articulado + Mesa flexora + Extensora + Abdutor + Core (15 séries)',
+        color: '#e67c00',
         exercises: [
-          ['ex_rdl_barra', 2, '6-10', 150],
-          ['ex_panturrilha_pe_smith', 2, '10-15', 60],
-          ['ex_cadeira_flexora', 2, '8-12', 90],
-          ['ex_leg_press_uni', 2, '8-12', 120],
-          ['ex_mesa_flexora', 1, '8-12', 90],
+          ['ex_rdl_barra', 2, '6-10', 150, 'Barbell Romanian deadlift'],
+          ['ex_leg_press_articulado', 2, '8-12', 120, 'Articulated leg press'],
+          ['ex_mesa_flexora', 2, '8-12', 90, 'Lying leg curl'],
+          ['ex_cadeira_extensora', 2, '10-12', 75, 'Leg extension'],
+          ['ex_cadeira_abdutora', 2, '10-15', 60, 'Hip abduction'],
+          ['ex_panturrilha_leg', 3, '10-15', 60, 'Leg-press calf raise'],
+          ['ex_abd_polia_corda', 2, '10-15', 60, 'Abdominal crunch'],
         ],
       },
     ],
     weekSchedule: {
-      seg: 'ws_pplu_push',
-      ter: 'ws_pplu_pull',
-      qua: 'ws_pplu_quad',
-      qui: null,
-      sex: 'ws_pplu_upper',
-      sab: 'ws_pplu_ham',
+      seg: 'ws_ulbs_u1',
+      ter: 'ws_ulbs_l1',
+      qua: null,
+      qui: 'ws_ulbs_u2',
+      sex: 'ws_ulbs_l2',
+      sab: null,
       dom: null,
     },
   },
@@ -645,4 +638,66 @@ export function seedWorkouts(db: Db, forceReset = false): boolean {
 
 export function seedWorkoutsIfEmpty(db: Db): boolean {
   return seedWorkouts(db, false);
+}
+
+export function replaceWrong2024SplitsWithNov2026(db: Db): boolean {
+  const hasOld = db
+    .prepare("SELECT 1 FROM workout_plans WHERE id IN ('wp_torso_limbs', 'wp_ppl_upper') LIMIT 1")
+    .get();
+  if (!hasOld) return false;
+
+  const now = new Date().toISOString();
+  const targetPlans = REAL_PLANS.filter((p) =>
+    p.id === 'wp_ppl_upper_nov26' || p.id === 'wp_ul_back_spec'
+  );
+
+  withTransaction(db, () => {
+    // Ensure Kelso Shrug exists in exercise catalog
+    const kelso = EXERCISES.find((e) => e.id === 'ex_kelso_shrug');
+    if (kelso) {
+      db.prepare(
+        `INSERT OR IGNORE INTO exercises
+         (id, name, primary_muscle_id, equipment, base_load_kg, default_sets, rep_range, notes, performed, is_custom)
+         VALUES (?, ?, ?, ?, NULL, 2, '8-12', ?, 1, 0)`
+      ).run(kelso.id, kelso.name, kelso.primary, kelso.equipment, kelso.notes ?? '');
+      for (const sec of kelso.secondary ?? []) {
+        db.prepare(
+          'INSERT OR IGNORE INTO exercise_secondary_muscles (exercise_id, muscle_group_id, factor) VALUES (?, ?, 0.5)'
+        ).run(kelso.id, sec);
+      }
+    }
+
+    // Remove ONLY the two old splits (keeps wp_ul_atual & wp_ul_aielo untouched)
+    db.prepare("DELETE FROM workout_plans WHERE id IN ('wp_torso_limbs', 'wp_ppl_upper')").run();
+
+    const insPlan = db.prepare(
+      'INSERT OR REPLACE INTO workout_plans (id, name, subtitle, active, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)'
+    );
+    const insSession = db.prepare(
+      'INSERT OR REPLACE INTO workout_sessions (id, plan_id, name, subtitle, color, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    const insSe = db.prepare(
+      `INSERT OR REPLACE INTO workout_session_exercises
+       (id, session_id, exercise_id, sets, rep_range, base_load_kg, rest_seconds, notes, sort_order)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`
+    );
+    const insSched = db.prepare(
+      'INSERT OR REPLACE INTO workout_plan_schedule (plan_id, day_key, session_id) VALUES (?, ?, ?)'
+    );
+
+    for (const plan of targetPlans) {
+      insPlan.run(plan.id, plan.name, plan.subtitle, now, now);
+      plan.sessions.forEach((s, sIdx) => {
+        insSession.run(s.id, plan.id, s.name, s.subtitle, s.color, sIdx);
+        s.exercises.forEach(([exId, sets, repRange, rest, notes], eIdx) => {
+          insSe.run(`wse_${s.id}_${eIdx}`, s.id, exId, sets, repRange, rest, notes ?? '', eIdx);
+        });
+      });
+      for (const [dayKey, sid] of Object.entries(plan.weekSchedule)) {
+        insSched.run(plan.id, dayKey, sid);
+      }
+    }
+  });
+
+  return true;
 }

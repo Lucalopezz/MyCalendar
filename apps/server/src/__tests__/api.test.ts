@@ -86,8 +86,8 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
 
     const exRes = await reqJson<Array<{ id: string; performed: boolean }>>('/api/workouts/exercises');
     assert.equal(exRes.status, 200);
-    assert.equal(exRes.data.length, 138);
-    assert.equal(exRes.data.filter((e) => e.performed).length, 81);
+    assert.equal(exRes.data.length, 139);
+    assert.equal(exRes.data.filter((e) => e.performed).length, 82);
 
     const plansRes = await reqJson<
       Array<{
