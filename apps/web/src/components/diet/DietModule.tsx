@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { dietApi } from '../../lib/api';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
+import { ConversionsTab } from './ConversionsTab';
 import { FoodModal } from './FoodModal';
 import { FoodPickerModal, type PickedDietItem } from './FoodPickerModal';
 import { GoalsModal } from './GoalsModal';
@@ -23,7 +24,7 @@ interface DietModuleProps {
   syncTick: number;
 }
 
-type DietTab = 'templates' | 'compare' | 'foods' | 'recipes';
+type DietTab = 'templates' | 'compare' | 'conversions' | 'foods' | 'recipes';
 
 const GOAL_LABELS: Record<DietGoalType, string> = {
   cutting: 'Cutting',
@@ -340,6 +341,7 @@ export function DietModule({ syncTick }: DietModuleProps) {
             [
               ['templates', 'Templates & Refeições'],
               ['compare', 'Comparar Dietas'],
+              ['conversions', 'Conversões'],
               ['foods', 'Tabela TACO & Alimentos'],
               ['recipes', `Receitas / Marmitas (${recipes.length})`],
             ] as const
@@ -765,6 +767,9 @@ export function DietModule({ syncTick }: DietModuleProps) {
               </div>
             </div>
           )}
+
+          {/* TAB 2.5: CONVERSIONS */}
+          {subTab === 'conversions' && <ConversionsTab />}
 
           {/* TAB 3: TACO & CUSTOM FOODS */}
           {subTab === 'foods' && (
