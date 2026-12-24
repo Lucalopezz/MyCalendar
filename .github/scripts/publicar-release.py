@@ -12,10 +12,11 @@ BREAKING_CHANGE = re.compile(r"^BREAKING[ -]CHANGE: \S", re.MULTILINE)
 WORKFLOW_PATH = ".github/workflows/publicar-release.yml"
 INITIAL_NOTES = """Primeira versão estável (v1.0.0) do **Meu Espaço**.
 
-- **Calendário / Rotinas:** grade estilo Google Calendar, templates de dia arrastáveis, comparação lado a lado, banco de tarefas, PDF A4 paisagem e visão unificada do dia.
-- **Treinos:** catálogo com 138 exercícios, 16 grupamentos musculares com faixas-alvo editáveis, análise de volume semanal (direto vs fracionado) e comparação de divisões.
+- **Calendário & Rotinas:** grade estilo Google Calendar, templates de dia arrastáveis, comparação lado a lado, banco de tarefas, PDF A4 paisagem e visão unificada do dia.
+- **Treinos:** catálogo com 139 exercícios, 16 grupamentos musculares com faixas-alvo editáveis, análise de volume semanal (direto vs fracionado) e comparação de divisões.
 - **Dieta:** Tabela TACO 4ª Ed. (597 alimentos) + itens complementares TBCA (USP) com busca FTS5 offline, receitas/marmitas, templates comparáveis e conversor automático de substituições.
-- **Arquitetura:** monorepo pnpm (TypeScript + Node 24 HTTP nativo + `node:sqlite` + React + Tailwind CSS) pronto para home lab via Docker Compose."""
+- **Mobile-first & Consulta para IA:** interface responsiva desktop/mobile e endpoints somente-leitura `/api/ai/*` em JSON e Markdown (com `AI_READ_TOKEN` opcional) + modal de cópia rápida para Gemini/ChatGPT.
+- **Arquitetura:** monorepo pnpm (TypeScript + Node 24 HTTP nativo + `node:sqlite` + React 19 + Tailwind CSS v4) pronto para home lab via Docker Compose."""
 
 
 def output(*args):
