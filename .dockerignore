@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.env
+data/routines.json
+data/meu-espaco.db*
+data/backups
+*.log

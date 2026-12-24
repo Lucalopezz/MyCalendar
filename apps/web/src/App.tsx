@@ -1,10 +1,15 @@
 import { CalendarDays, Dumbbell, Moon, Sun, Utensils } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { CalendarModule } from './components/calendar/CalendarModule';
-import { DietModule } from './components/diet/DietModule';
-import { WorkoutsModule } from './components/workouts/WorkoutsModule';
 import { useToast } from './components/ui/Toast';
 import { useLiveSync, type LiveSyncEvent } from './lib/api';
+
+const WorkoutsModule = lazy(() =>
+  import('./components/workouts/WorkoutsModule').then((m) => ({ default: m.WorkoutsModule }))
+);
+const DietModule = lazy(() =>
+  import('./components/diet/DietModule').then((m) => ({ default: m.DietModule }))
+);
 
 type MainTab = 'calendar' | 'workouts' | 'diet';
 
@@ -123,11 +128,19 @@ export function App() {
 
       {/* Active Module Viewport */}
       <div className="flex-1 overflow-hidden">
-        {activeTab === 'calendar' && (
-          <CalendarModule isDark={theme === 'dark'} syncTick={syncTicks.calendar} />
-        )}
-        {activeTab === 'workouts' && <WorkoutsModule syncTick={syncTicks.workouts} />}
-        {activeTab === 'diet' && <DietModule syncTick={syncTicks.diet} />}
+        <Suspense
+          fallback={
+            <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
+              Carregando módulo...
+            </div>
+          }
+        >
+          {activeTab === 'calendar' && (
+            <CalendarModule isDark={theme === 'dark'} syncTick={syncTicks.calendar} />
+          )}
+          {activeTab === 'workouts' && <WorkoutsModule syncTick={syncTicks.workouts} />}
+          {activeTab === 'diet' && <DietModule syncTick={syncTicks.diet} />}
+        </Suspense>
       </div>
     </div>
   );
