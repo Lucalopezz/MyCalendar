@@ -4,6 +4,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 export type Db = DatabaseSync;
 
+/**
+ * Abre (ou cria) o banco SQLite configurado com WAL, chaves estrangeiras ativas
+ * e timeout de contenção de 5 segundos.
+ */
 export function openDatabase(dbPath: string): Db {
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -17,6 +21,10 @@ export function openDatabase(dbPath: string): Db {
   return db;
 }
 
+/**
+ * Executa uma operação síncrona dentro de uma transação `BEGIN IMMEDIATE`,
+ * garantindo commit em caso de sucesso e rollback seguro em caso de erro.
+ */
 export function withTransaction<T>(db: Db, fn: () => T): T {
   db.exec('BEGIN IMMEDIATE');
   try {

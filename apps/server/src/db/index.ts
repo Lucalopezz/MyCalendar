@@ -11,6 +11,10 @@ export interface DatabaseContext {
   backup: BackupManager;
 }
 
+/**
+ * Atualiza bancos existentes que ainda contenham seeds fictícios iniciais de
+ * treinos ou dieta para os dados reais com fontes TBCA/Growth, sem alterar o calendário.
+ */
 function upgradeLegacyPlaceholderSeeds(db: Db, tacoDataPath: string): void {
   const alreadyUpgraded = db
     .prepare("SELECT value FROM app_meta WHERE key = 'real_seeds_v3_tbca'")
@@ -39,6 +43,10 @@ function upgradeLegacyPlaceholderSeeds(db: Db, tacoDataPath: string): void {
   db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('real_seeds_v3_tbca', '1')").run();
 }
 
+/**
+ * Inicializa a conexão SQLite, aplica migrações, importa o calendário legado
+ * (quando o banco está vazio), popula seeds idempotentes e instancia o gerenciador de backups.
+ */
 export function initDatabase(config: AppConfig): DatabaseContext {
   const db = openDatabase(config.dbPath);
   runMigrations(db);

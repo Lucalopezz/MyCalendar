@@ -108,6 +108,10 @@ const CONVERSION_GROUPS: ConversionGroup[] = [
   },
 ];
 
+/**
+ * Formata uma quantidade equivalente na tabela de substituições, arredondando
+ * gramas para inteiro e unidades/fatias/ml para uma casa decimal.
+ */
 function fmtVal(n: number, unit: string): string {
   if (unit === 'g') return `${Math.round(n)} g`;
   const rounded = Math.round(n * 10) / 10;

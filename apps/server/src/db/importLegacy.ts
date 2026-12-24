@@ -55,6 +55,10 @@ interface LegacyState {
   weekPlan?: Record<string, string>;
 }
 
+/**
+ * Infere o tipo de dia (`training`, `cardio`, `rest` ou `custom`) a partir do nome,
+ * identificador e categorias de blocos de uma rotina vinda do JSON legado.
+ */
 function inferDayType(name: string, id: string, blocks: Array<{ categoryId?: string }>): DayType {
   const lower = `${id} ${name}`.toLowerCase();
   if (lower.includes('cardio')) return 'cardio';
@@ -63,6 +67,10 @@ function inferDayType(name: string, id: string, blocks: Array<{ categoryId?: str
   return 'custom';
 }
 
+/**
+ * Importa automaticamente o arquivo legado `data/routines.json` (ou o exemplo padrão)
+ * para as tabelas de calendário caso o banco SQLite ainda não possua nenhuma rotina.
+ */
 export function importLegacyCalendarIfEmpty(
   db: Db,
   legacyJsonPath: string,

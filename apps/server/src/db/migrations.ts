@@ -262,6 +262,10 @@ const MIGRATIONS: Migration[] = [
   },
 ];
 
+/**
+ * Executa em ordem todas as migrações SQL pendentes registradas em `MIGRATIONS`,
+ * gravando cada versão aplicada na tabela `schema_migrations` de forma transacional.
+ */
 export function runMigrations(db: Db): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (

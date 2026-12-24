@@ -8,6 +8,7 @@ import type {
 } from '@meu-espaco/shared';
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
+import { buildFtsPrefixQuery } from '../utils/fts.js';
 
 export interface RawRecipeIngredientRow {
   id: string;
@@ -75,6 +76,10 @@ type FoodDbRow = {
   notes: string;
 };
 
+/**
+ * Converte uma linha crua da tabela `foods` (snake_case do SQLite) para o objeto
+ * de domínio `Food` (camelCase), garantindo coerção numérica segura.
+ */
 function mapFoodRow(r: FoodDbRow): Food {
   return {
     id: r.id,
@@ -94,16 +99,6 @@ function mapFoodRow(r: FoodDbRow): Food {
   };
 }
 
-function buildFtsQuery(raw: string): string | null {
-  const tokens = raw
-    .trim()
-    .replace(/["'*():^]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length >= 1);
-  if (tokens.length === 0) return null;
-  return tokens.map((t) => `"${t}"*`).join(' AND ');
-}
-
 export class DietRepository {
   constructor(private readonly db: Db) {}
 
@@ -121,7 +116,7 @@ export class DietRepository {
       params.push(opts.source);
     }
 
-    const ftsQuery = opts?.query ? buildFtsQuery(opts.query) : null;
+    const ftsQuery = opts?.query ? buildFtsPrefixQuery(opts.query) : null;
 
     if (ftsQuery) {
       const extraWhere = where.length ? `AND ${where.join(' AND ')}` : '';

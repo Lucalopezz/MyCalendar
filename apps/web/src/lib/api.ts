@@ -54,6 +54,10 @@ export interface DeletedResponse {
   deleted: string;
 }
 
+/**
+ * Cliente HTTP genérico para chamadas JSON à API, tratando parsing seguro
+ * e extraindo a mensagem de erro retornada pelo backend quando a resposta não é 2xx.
+ */
 export async function api<T = unknown>(url: string, opts: RequestInit = {}): Promise<T> {
   const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
@@ -220,6 +224,10 @@ export interface LiveSyncEvent {
   updatedAt: string;
 }
 
+/**
+ * Hook que mantém conexão SSE (`/api/events`) para sincronização em tempo real
+ * entre abas/dispositivos e retorna se o canal está conectado.
+ */
 export function useLiveSync(onEvent: (ev: LiveSyncEvent) => void): boolean {
   const [connected, setConnected] = useState(true);
   const cbRef = useRef(onEvent);

@@ -32,6 +32,11 @@ interface DietTemplateSeed {
   meals: MealSeed[];
 }
 
+/**
+ * Popula a tabela de alimentos com os 597 itens oficiais da TACO (4ª Ed.),
+ * os alimentos complementares com fontes TBCA/Growth e os 4 templates reais de dieta.
+ * Quando `forceReset` é true, recria apenas os dados do módulo de dieta.
+ */
 export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): boolean {
   const existingFoods = db.prepare('SELECT COUNT(*) as c FROM foods').get() as { c: number };
   if (!forceReset && Number(existingFoods.c) > 0) return false;
@@ -474,6 +479,9 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
   return true;
 }
 
+/**
+ * Executa o seed de dieta de forma idempotente somente quando a tabela `foods` está vazia.
+ */
 export function seedDietIfEmpty(db: Db, tacoDataPath: string): boolean {
   return seedDiet(db, tacoDataPath, false);
 }

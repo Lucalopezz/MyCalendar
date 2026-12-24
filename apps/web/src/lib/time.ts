@@ -1,10 +1,16 @@
 import type { CalendarSettings, Routine, RoutineBlock, RoutineStats, WeekDayKey } from '@meu-espaco/shared';
 
+/**
+ * Converte uma string "HH:MM" para o total de minutos desde 00:00.
+ */
 export function parseMin(str: string): number {
   const [h, m] = String(str || '00:00').split(':').map(Number);
   return (h || 0) * 60 + (m || 0);
 }
 
+/**
+ * Formata um total de minutos (0–1440) no formato "HH:MM".
+ */
 export function fmtTime(mins: number): string {
   const c = Math.max(0, Math.min(1440, Math.round(mins)));
   const h = Math.floor(c / 60);
@@ -12,6 +18,9 @@ export function fmtTime(mins: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/**
+ * Formata uma duração em minutos de forma compacta para exibição na UI (ex.: "45m", "2h", "1h30").
+ */
 export function fmtDur(mins: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
@@ -20,10 +29,16 @@ export function fmtDur(mins: number): string {
   return `${h}h${String(m).padStart(2, '0')}`;
 }
 
+/**
+ * Arredonda um horário em minutos para o múltiplo mais próximo do passo da grade (`step`).
+ */
 export function snapMin(mins: number, step = 10): number {
   return Math.round(mins / step) * step;
 }
 
+/**
+ * Converte uma cor hexadecimal (#RGB ou #RRGGBB) para `rgba(...)` com a opacidade informada.
+ */
 export function hexToRgba(hex: string, alpha: number): string {
   const clean = (hex || '#1a73e8').replace('#', '');
   const full =
@@ -40,11 +55,18 @@ export function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/**
+ * Retorna a chave do dia da semana atual (`seg`–`dom`) conforme o relógio local do navegador.
+ */
 export function getTodayKey(): WeekDayKey {
   const map: WeekDayKey[] = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
   return map[new Date().getDay()];
 }
 
+/**
+ * Calcula no cliente as estatísticas de ocupação e tempo livre de uma rotina
+ * para feedback instantâneo durante edição, espelhando o cálculo do backend.
+ */
 export function computeLocalStats(routine: Routine, settings: CalendarSettings): RoutineStats {
   const wakeStart = parseMin(settings.wakeTime || '05:40');
   const sleepTime = parseMin(settings.sleepTime || '22:00');
@@ -102,6 +124,10 @@ export interface PositionedBlock {
   colCount: number;
 }
 
+/**
+ * Organiza blocos sobrepostos em colunas paralelas dentro da grade horária,
+ * agrupando-os em clusters conectados para maximizar a largura útil de cada bloco.
+ */
 export function layoutBlocks(blocks: RoutineBlock[]): PositionedBlock[] {
   const sorted = [...blocks]
     .map((b) => ({ block: b, start: parseMin(b.start), end: parseMin(b.end), col: 0 }))

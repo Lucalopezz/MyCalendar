@@ -8,6 +8,10 @@ export type PickedDietItem =
   | { itemType: 'food'; food: Food; grams: number }
   | { itemType: 'recipe'; recipe: Recipe; servings: number; grams: number };
 
+/**
+ * Retorna o selo curto da fonte nutricional de um alimento (TACO, TBCA, Growth ou Personalizado)
+ * para exibição consistente em listas, buscas e badges da dieta.
+ */
 export function getFoodSourceLabel(food: Food): string {
   if (food.source === 'taco') return 'TACO (UNICAMP)';
   const notes = food.notes || '';

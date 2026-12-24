@@ -18,6 +18,10 @@ export interface AppConfig {
   webDistDir: string;
 }
 
+/**
+ * Carrega a configuração da aplicação combinando variáveis de ambiente,
+ * caminhos padrão do workspace e eventuais sobrescritas (útil em testes).
+ */
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const dataDir = overrides.dataDir ?? path.resolve(process.env.DATA_DIR || path.join(WORKSPACE_ROOT, 'data'));
   return {

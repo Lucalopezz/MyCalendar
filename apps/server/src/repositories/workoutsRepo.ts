@@ -500,6 +500,10 @@ export class WorkoutsRepository {
     return false;
   }
 
+  /**
+   * Carrega todas as sessões e seus exercícios ordenados em um único mapa indexado
+   * por `planId`, evitando consultas N+1 ao listar planos de treino.
+   */
   private loadAllSessionsMap(exercisesMap: Map<string, Exercise>): Map<string, WorkoutSession[]> {
     const sessionRows = this.db
       .prepare('SELECT * FROM workout_sessions ORDER BY sort_order ASC, id ASC')
@@ -560,6 +564,9 @@ export class WorkoutsRepository {
     return byPlan;
   }
 
+  /**
+   * Carrega a agenda semanal (`seg`–`dom`) de todos os planos em um mapa indexado por `planId`.
+   */
   private loadAllSchedulesMap(): Map<string, Record<string, string | null>> {
     const rows = this.db
       .prepare('SELECT plan_id, day_key, session_id FROM workout_plan_schedule')

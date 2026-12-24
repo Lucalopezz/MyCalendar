@@ -5,10 +5,16 @@ import path from 'node:path';
 import type { ZodTypeAny, z } from 'zod';
 import { badRequest } from './errors.js';
 
+/**
+ * Gera um identificador curto e único com prefixo semântico (ex.: `rt_a1b2c3d4`).
+ */
 export function makeId(prefix = 'id'): string {
   return `${prefix}_${crypto.randomBytes(4).toString('hex')}`;
 }
 
+/**
+ * Arredonda um número para duas casas decimais (usado em séries fracionadas e macros).
+ */
 export function round2(val: number): number {
   return Math.round(val * 100) / 100;
 }
@@ -19,6 +25,9 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+/**
+ * Envia uma resposta HTTP em JSON UTF-8 sem cache e com cabeçalhos CORS.
+ */
 export function sendJson(res: ServerResponse, status: number, data: unknown): void {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -28,6 +37,9 @@ export function sendJson(res: ServerResponse, status: number, data: unknown): vo
   res.end(JSON.stringify(data));
 }
 
+/**
+ * Envia uma resposta HTTP em texto plano (ou tipo MIME customizado) sem cache.
+ */
 export function sendText(
   res: ServerResponse,
   status: number,
@@ -42,11 +54,17 @@ export function sendText(
   res.end(text);
 }
 
+/**
+ * Envia uma resposta HTTP 204 No Content com cabeçalhos CORS (usado em preflight OPTIONS).
+ */
 export function sendNoContent(res: ServerResponse): void {
   res.writeHead(204, CORS_HEADERS);
   res.end();
 }
 
+/**
+ * Lê e faz parse do corpo JSON de uma requisição HTTP com proteção de tamanho máximo (4 MB).
+ */
 export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -73,6 +91,10 @@ export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
+/**
+ * Lê o corpo JSON da requisição e valida contra um schema Zod, lançando
+ * `HttpError(400)` com mensagem amigável indicando o primeiro campo inválido.
+ */
 export async function parseBody<S extends ZodTypeAny>(req: IncomingMessage, schema: S): Promise<z.infer<S>> {
   const raw = await readJsonBody(req);
   const parsed = schema.safeParse(raw);
@@ -99,6 +121,10 @@ const MIME_TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
+/**
+ * Serve arquivos estáticos gerados pelo Vite com proteção contra path traversal,
+ * cabeçalhos de cache adequados e fallback para `index.html` em rotas da SPA.
+ */
 export function serveStaticSpa(res: ServerResponse, webDistDir: string, pathname: string): void {
   if (!fs.existsSync(webDistDir)) {
     sendText(res, 503, 'Frontend build não encontrado. Execute "pnpm build:web".');

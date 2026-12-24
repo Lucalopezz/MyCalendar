@@ -19,6 +19,10 @@ export class IntegrationService {
     private readonly dietService: DietService
   ) {}
 
+  /**
+   * Monta o panorama semanal unificado combinando rotina, sessão de treino e dieta
+   * de cada dia da semana. A dieta segue precedência: override do dia > dieta padrão da rotina > nenhuma.
+   */
   getWeekOverview(): UnifiedWeekOverview {
     const entries = new Map(this.repo.listWeekIntegration().map((e) => [e.dayKey, e]));
     const routines = new Map(this.calendarService.listRoutines().map((r) => [r.id, r]));
@@ -64,6 +68,10 @@ export class IntegrationService {
     return { days };
   }
 
+  /**
+   * Retorna a visão detalhada de um único dia da semana com rotina completa,
+   * sessão de treino associada e template de dieta resolvido por precedência.
+   */
   getUnifiedDay(dayKey: WeekDayKey): UnifiedDayView {
     const dayMeta = WEEK_DAYS.find((d) => d.key === dayKey);
     if (!dayMeta) throw notFound('Dia da semana inválido.');

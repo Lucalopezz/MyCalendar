@@ -2,6 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Db } from './connection.js';
 
+export interface BackupManagerOptions {
+  minIntervalMs?: number;
+  maxBackups?: number;
+}
+
+/**
+ * Gerencia snapshots consistentes do SQLite via `VACUUM INTO` com janela mínima
+ * entre gravações e rotação automática dos backups mais antigos.
+ */
 export class BackupManager {
   private lastBackupAt = 0;
   private readonly minIntervalMs: number;
@@ -11,12 +20,16 @@ export class BackupManager {
     private readonly db: Db,
     private readonly dbPath: string,
     private readonly backupDir: string,
-    options?: { minIntervalMs?: number; maxBackups?: number }
+    options?: BackupManagerOptions
   ) {
     this.minIntervalMs = options?.minIntervalMs ?? 5 * 60 * 1000;
     this.maxBackups = options?.maxBackups ?? 20;
   }
 
+  /**
+   * Cria um backup consistente caso o intervalo mínimo tenha sido atingido
+   * e remove arquivos excedentes além de `maxBackups`. Erros de disco não abortam a requisição.
+   */
   maybeBackup(): void {
     if (this.dbPath === ':memory:') return;
     const now = Date.now();

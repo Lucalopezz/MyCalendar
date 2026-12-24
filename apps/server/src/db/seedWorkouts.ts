@@ -556,6 +556,10 @@ const REAL_PLANS: PlanSeed[] = [
   },
 ];
 
+/**
+ * Popula os 16 grupamentos musculares, o catálogo completo de exercícios (Hevy + adicionais)
+ * e os 4 planos de treino reais, vinculando o plano ativo à agenda semanal do calendário.
+ */
 export function seedWorkouts(db: Db, forceReset = false): boolean {
   const existingMuscles = db.prepare('SELECT COUNT(*) as c FROM muscle_groups').get() as { c: number };
   if (!forceReset && Number(existingMuscles.c) > 0) return false;
@@ -636,10 +640,18 @@ export function seedWorkouts(db: Db, forceReset = false): boolean {
   return true;
 }
 
+/**
+ * Executa o seed de treinos de forma idempotente somente quando `muscle_groups` está vazia.
+ */
 export function seedWorkoutsIfEmpty(db: Db): boolean {
   return seedWorkouts(db, false);
 }
 
+/**
+ * Substitui cirurgicamente os splits antigos (`wp_torso_limbs` e `wp_ppl_upper`)
+ * pelas versões corretas de novembro/2026 (`wp_ppl_upper_nov26` e `wp_ul_back_spec`),
+ * preservando intactos o Upper/Lower atual, a Variação Aielo e o calendário.
+ */
 export function replaceWrong2024SplitsWithNov2026(db: Db): boolean {
   const hasOld = db
     .prepare("SELECT 1 FROM workout_plans WHERE id IN ('wp_torso_limbs', 'wp_ppl_upper') LIMIT 1")
