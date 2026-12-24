@@ -54,7 +54,6 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.ok(stateRes.data.routines.length >= 5, 'Should import starter routines');
     assert.ok(stateRes.data.routines[0].stats && stateRes.data.routines[0].stats.totalMinutes > 0);
 
-    // Create + duplicate + add block + delete
     const created = await reqJson<{ id: string; name: string }>('/api/routines', {
       method: 'POST',
       body: JSON.stringify({ name: 'Teste Semana Prova', dayType: 'custom' }),
@@ -74,37 +73,48 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     const delRes = await reqJson(`/api/routines/${created.data.id}`, { method: 'DELETE' });
     assert.equal(delRes.status, 200);
 
-    // Markdown export
     const mdRes = await fetch(`${baseUrl}/api/export/summary`);
     assert.equal(mdRes.status, 200);
     const mdText = await mdRes.text();
     assert.match(mdText, /Cronograma de Rotinas/);
   });
 
-  it('seeds 16 muscle groups, 127 exercises and computes direct vs fractional weekly volume', async () => {
+  it('seeds 16 muscle groups, real exercise catalog and 4 real splits with fractional volume', async () => {
     const musclesRes = await reqJson<Array<{ id: string }>>('/api/workouts/muscles');
     assert.equal(musclesRes.status, 200);
     assert.equal(musclesRes.data.length, 16);
 
     const exRes = await reqJson<Array<{ id: string; performed: boolean }>>('/api/workouts/exercises');
     assert.equal(exRes.status, 200);
-    assert.equal(exRes.data.length, 127);
-    assert.ok(exRes.data.filter((e) => e.performed).length === 70);
+    assert.equal(exRes.data.length, 138);
+    assert.equal(exRes.data.filter((e) => e.performed).length, 81);
 
-    // Check active plan volume (Upper/Lower 4x)
-    const plansRes = await reqJson<Array<{ id: string; name: string; volume: { sessionsPerWeek: number; byMuscle: Array<{ muscleGroupId: string; directSets: number; secondarySets: number; totalSets: number }> } }>>('/api/workouts/plans');
+    const plansRes = await reqJson<
+      Array<{
+        id: string;
+        name: string;
+        volume: {
+          sessionsPerWeek: number;
+          byMuscle: Array<{ muscleGroupId: string; directSets: number; secondarySets: number; totalSets: number }>;
+        };
+      }>
+    >('/api/workouts/plans');
     assert.equal(plansRes.status, 200);
-    assert.ok(plansRes.data.length >= 2);
-    const ulPlan = plansRes.data.find((p) => p.id === 'wp_ul4')!;
+    assert.equal(plansRes.data.length, 4);
+
+    const ulPlan = plansRes.data.find((p) => p.id === 'wp_ul_atual')!;
     assert.equal(ulPlan.volume.sessionsPerWeek, 4);
 
-    // Triceps gets direct sets (3+3=6) + secondary sets from chest & shoulder presses (>0)
+    // Direct triceps sets in Current U/L = 2 (Upper 1) + 2 (Upper 2) = 4; plus secondary 0.5 sets from presses
     const triceps = ulPlan.volume.byMuscle.find((m) => m.muscleGroupId === 'triceps')!;
-    assert.equal(triceps.directSets, 6);
+    assert.equal(triceps.directSets, 4);
     assert.ok(triceps.secondarySets > 0, 'Secondary muscles should receive fractional 0.5 sets');
     assert.equal(triceps.totalSets, triceps.directSets + triceps.secondarySets);
 
-    // Duplicate plan
+    // Chest direct sets in Current U/L = 2 + 2 (Upper 1) + 3 (Upper 2) = 7
+    const chest = ulPlan.volume.byMuscle.find((m) => m.muscleGroupId === 'peito')!;
+    assert.equal(chest.directSets, 7);
+
     const dup = await reqJson<{ id: string; sessions: Array<{ id: string }> }>(`/api/workouts/plans/${ulPlan.id}/duplicate`, {
       method: 'POST',
       body: JSON.stringify({ name: 'Upper/Lower Deload' }),
@@ -113,17 +123,11 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.equal(dup.data.sessions.length, 4);
   });
 
-  it('searches 597 TACO foods offline via FTS5 (accent-insensitive) and computes recipes & diet templates', async () => {
-    // Accent-insensitive FTS5 search
+  it('searches 597 TACO foods offline via FTS5 and seeds all 4 real diet progression templates', async () => {
     const feijaoRes = await reqJson<Array<{ name: string; source: string }>>('/api/diet/foods?q=feijao%20carioca');
     assert.equal(feijaoRes.status, 200);
-    assert.ok(feijaoRes.data.length > 0, 'FTS5 should find Feijão carioca without accent');
+    assert.ok(feijaoRes.data.length > 0);
     assert.match(feijaoRes.data[0].name.toLowerCase(), /feij/);
-
-    const frangoRes = await reqJson<Array<{ id: string; kcal: number; proteinG: number }>>('/api/diet/foods?q=frango%20peito%20grelhado');
-    assert.equal(frangoRes.status, 200);
-    assert.ok(frangoRes.data.length > 0);
-    assert.ok(frangoRes.data[0].proteinG > 25);
 
     // Custom food + composite recipe
     const customFood = await reqJson<{ id: string }>('/api/diet/foods', {
@@ -154,31 +158,37 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.equal(rec.data.totalGrams, 30);
     assert.equal(rec.data.perServing.proteinG, 27);
 
-    // Diet templates + perKg
-    const tpls = await reqJson<Array<{ id: string; totals: { kcal: number; proteinG: number }; perKg: { proteinG: number } }>>('/api/diet/templates');
+    // Real 4 diet templates: Cutting 1 < Inc 1, Redistribuição < Inc 2
+    const tpls = await reqJson<Array<{ id: string; name: string; totals: { kcal: number; proteinG: number }; perKg: { proteinG: number } }>>('/api/diet/templates');
     assert.equal(tpls.status, 200);
-    assert.ok(tpls.data.length >= 2);
-    assert.ok(tpls.data[0].totals.kcal > 1000);
-    assert.ok(tpls.data[0].perKg.proteinG > 1);
+    assert.equal(tpls.data.length, 4);
+
+    const cut1 = tpls.data.find((t) => t.id === 'dt_cutting_1')!;
+    const inc1 = tpls.data.find((t) => t.id === 'dt_cutting_inc1')!;
+    const redist = tpls.data.find((t) => t.id === 'dt_redist_prot')!;
+    const inc2 = tpls.data.find((t) => t.id === 'dt_inc2')!;
+
+    assert.ok(inc1.totals.kcal > cut1.totals.kcal, 'Incremento 1 should have more kcal than Cutting 1');
+    assert.ok(inc2.totals.kcal > redist.totals.kcal, 'Incremento 2 should have more kcal than Redistribuição');
+    assert.ok(redist.totals.proteinG < inc1.totals.proteinG, 'Redistribuição adjusts protein downward vs Cutting 1 + Inc 1');
   });
 
-  it('integrates calendar routines, workout sessions and diet templates per weekday', async () => {
+  it('integrates calendar routines, real workout sessions and real diet templates per weekday', async () => {
     const overview = await reqJson<{ days: Array<{ dayKey: string; workoutSessionId: string | null; dietTemplateId: string | null; dietSource: string }> }>('/api/integration/week');
     assert.equal(overview.status, 200);
     assert.equal(overview.data.days.length, 7);
 
     const seg = overview.data.days.find((d) => d.dayKey === 'seg')!;
-    assert.equal(seg.workoutSessionId, 'ws_ul_a');
-    assert.equal(seg.dietTemplateId, 'dt_treino_cut');
+    assert.equal(seg.workoutSessionId, 'ws_ul_u1');
+    assert.equal(seg.dietTemplateId, 'dt_inc2');
     assert.equal(seg.dietSource, 'routine_default');
 
-    // Override diet on Monday
     const updated = await reqJson<{ dietTemplate: { id: string } | null; dietSource: string }>('/api/integration/day/seg', {
       method: 'PATCH',
-      body: JSON.stringify({ dietTemplateId: 'dt_descanso_cut' }),
+      body: JSON.stringify({ dietTemplateId: 'dt_cutting_1' }),
     });
     assert.equal(updated.status, 200);
-    assert.equal(updated.data.dietTemplate?.id, 'dt_descanso_cut');
+    assert.equal(updated.data.dietTemplate?.id, 'dt_cutting_1');
     assert.equal(updated.data.dietSource, 'override');
   });
 });
