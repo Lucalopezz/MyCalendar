@@ -1,21 +1,24 @@
 {
-  "name": "mycalendar",
+  "name": "meu-espaco",
   "version": "1.0.0",
-  "description": "Planejador e comparador de rotinas estilo Google Calendar para home lab, com templates de dia arrastáveis, exportação em PDF e API REST com sync em tempo real.",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "keywords": [
-    "calendar",
-    "routine",
-    "homelab",
-    "self-hosted",
-    "time-blocking",
-    "nodejs"
-  ],
-  "license": "MIT",
+  "private": true,
+  "description": "Meu Espaço — Hub pessoal self-hosted de Rotinas (Calendário), Treinos e Dieta (Tabela TACO) para home lab.",
+  "packageManager": "pnpm@10.0.0",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build:shared": "pnpm --filter @meu-espaco/shared build",
+    "build:server": "pnpm --filter @meu-espaco/server build",
+    "build:web": "pnpm --filter @meu-espaco/web build",
+    "build": "pnpm build:shared && pnpm build:server && pnpm build:web",
+    "dev:server": "pnpm build:shared && pnpm --filter @meu-espaco/server dev",
+    "dev:web": "pnpm --filter @meu-espaco/web dev",
+    "start": "node apps/server/dist/index.js",
+    "typecheck": "pnpm build:shared && pnpm --filter @meu-espaco/server typecheck && pnpm --filter @meu-espaco/web typecheck",
+    "test": "pnpm build:shared && pnpm build:server && pnpm --filter @meu-espaco/server test"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
   }
 }

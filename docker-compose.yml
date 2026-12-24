@@ -1,0 +1,17 @@
+services:
+  meu-espaco:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: meu-espaco
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8095}:8095"
+    environment:
+      PORT: "8095"
+      HOST: "0.0.0.0"
+      DATA_DIR: "/app/data"
+      TZ: "${TZ:-America/Sao_Paulo}"
+      AI_READ_TOKEN: "${AI_READ_TOKEN:-}"
+    volumes:
+      - ./data:/app/data

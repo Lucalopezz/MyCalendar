@@ -1,0 +1,29 @@
+import type { DietController } from '../controllers/dietController.js';
+import type { Router } from '../http/router.js';
+
+export function registerDietRoutes(router: Router, ctrl: DietController): void {
+  router.get('/api/diet/foods/categories', ctrl.listFoodCategories);
+  router.get('/api/diet/foods', ctrl.searchFoods);
+  router.post('/api/diet/foods', ctrl.createFood);
+  router.patch('/api/diet/foods/:id', ctrl.updateFood);
+  router.put('/api/diet/foods/:id', ctrl.updateFood);
+  router.delete('/api/diet/foods/:id', ctrl.deleteFood);
+
+  router.get('/api/diet/recipes', ctrl.listRecipes);
+  router.post('/api/diet/recipes', ctrl.createRecipe);
+  router.patch('/api/diet/recipes/:id', ctrl.updateRecipe);
+  router.put('/api/diet/recipes/:id', ctrl.updateRecipe);
+  router.delete('/api/diet/recipes/:id', ctrl.deleteRecipe);
+
+  router.get('/api/diet/goals', ctrl.getGoals);
+  router.put('/api/diet/goals', ctrl.updateGoals);
+  router.patch('/api/diet/goals', ctrl.updateGoals);
+
+  router.get('/api/diet/templates', ctrl.listTemplates);
+  router.post('/api/diet/templates', ctrl.createTemplate);
+  router.post('/api/diet/templates/:id/duplicate', ctrl.duplicateTemplate);
+  router.get('/api/diet/templates/:id', ctrl.getTemplate);
+  router.patch('/api/diet/templates/:id', ctrl.updateTemplate);
+  router.put('/api/diet/templates/:id', ctrl.updateTemplate);
+  router.delete('/api/diet/templates/:id', ctrl.deleteTemplate);
+}

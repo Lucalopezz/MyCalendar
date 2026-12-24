@@ -1,10 +1,21 @@
-# Dados pessoais gerados em execução (o servidor copia data/routines.example.json na primeira execução)
-data/routines.json
-data/routines.json.*.tmp
-data/backups/
-
-# Ambiente e editor
-.env
-.DS_Store
-*.log
+# Dependencies & builds
 node_modules/
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Personal local database, legacy data & backups (keep example template tracked)
+data/routines.json
+data/meu-espaco.db
+data/meu-espaco.db-shm
+data/meu-espaco.db-wal
+data/backups/
+data/*.tmp
+
+# Env & logs
+.env
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
