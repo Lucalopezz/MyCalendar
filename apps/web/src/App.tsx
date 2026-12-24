@@ -1,6 +1,7 @@
 import { CalendarDays, Dumbbell, Moon, Sun, Utensils } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarModule } from './components/calendar/CalendarModule';
+import { DietModule } from './components/diet/DietModule';
 import { WorkoutsModule } from './components/workouts/WorkoutsModule';
 import { useToast } from './components/ui/Toast';
 import { useLiveSync, type LiveSyncEvent } from './lib/api';
@@ -126,11 +127,7 @@ export function App() {
           <CalendarModule isDark={theme === 'dark'} syncTick={syncTicks.calendar} />
         )}
         {activeTab === 'workouts' && <WorkoutsModule syncTick={syncTicks.workouts} />}
-        {activeTab === 'diet' && (
-          <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
-            Módulo de Dieta em construção...
-          </div>
-        )}
+        {activeTab === 'diet' && <DietModule syncTick={syncTicks.diet} />}
       </div>
     </div>
   );
