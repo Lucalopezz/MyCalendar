@@ -1,7 +1,6 @@
 import {
   WEEK_DAYS,
   type CalendarState,
-  type DayType,
   type DietTemplate,
   type Routine,
   type RoutineBlock,
@@ -29,12 +28,21 @@ import {
 } from '../../lib/api';
 import { computeLocalStats, fmtDur, fmtTime, getTodayKey, snapMin } from '../../lib/time';
 import { useToast } from '../ui/Toast';
-import { BlockModal, type BlockModalInitial } from './BlockModal';
-import { CalendarGrid, type CalendarSubView } from './CalendarGrid';
+import {
+  BlockModal,
+  type BlockModalInitial,
+  type CopyBlockToAllPayload,
+  type SaveBlockPayload,
+} from './BlockModal';
+import {
+  CalendarGrid,
+  type CalendarSubView,
+  type MoveOrResizeBlockOptions,
+} from './CalendarGrid';
 import { DayUnifiedDrawer } from './DayUnifiedDrawer';
-import { RoutineModal } from './RoutineModal';
+import { RoutineModal, type SaveRoutinePayload } from './RoutineModal';
 import { SummaryView } from './SummaryView';
-import { TaskModal } from './TaskModal';
+import { TaskModal, type SaveTaskPayload } from './TaskModal';
 
 interface CalendarModuleProps {
   isDark: boolean;
@@ -186,15 +194,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     void commitState({ ...state, routines: nextRoutines }, `Template "${copy.name}" duplicado`);
   };
 
-  const handleSaveRoutine = (data: {
-    id?: string;
-    name: string;
-    subtitle: string;
-    color: string;
-    dayType: DayType;
-    defaultDietTemplateId: string | null;
-    cloneFromId?: string;
-  }) => {
+  const handleSaveRoutine = (data: SaveRoutinePayload) => {
     if (!state) return;
     let nextRoutines: Routine[];
     if (data.id) {
@@ -256,17 +256,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     );
   };
 
-  const handleSaveBlock = (data: {
-    blockId?: string;
-    origRoutineId: string;
-    targetRoutineId: string;
-    title: string;
-    start: string;
-    end: string;
-    categoryId: string;
-    notes: string;
-    optional: boolean;
-  }) => {
+  const handleSaveBlock = (data: SaveBlockPayload) => {
     if (!state) return;
     const newBlock: RoutineBlock = {
       id: data.blockId || `blk_${Math.random().toString(36).slice(2, 10)}`,
@@ -305,15 +295,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     void commitState({ ...state, routines: nextRoutines }, 'Bloco excluído');
   };
 
-  const handleCopyBlockToAll = (data: {
-    origRoutineId: string;
-    title: string;
-    start: string;
-    end: string;
-    categoryId: string;
-    notes: string;
-    optional: boolean;
-  }) => {
+  const handleCopyBlockToAll = (data: CopyBlockToAllPayload) => {
     if (!state) return;
     let count = 0;
     const nextRoutines = state.routines.map((rt) => {
@@ -342,14 +324,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     );
   };
 
-  const handleMoveOrResizeBlock = (opts: {
-    sourceRoutineId: string;
-    targetRoutineId: string;
-    block: RoutineBlock;
-    newStart: string;
-    newEnd: string;
-    isCopy: boolean;
-  }) => {
+  const handleMoveOrResizeBlock = (opts: MoveOrResizeBlockOptions) => {
     if (!state) return;
     const dst = state.routines.find((r) => r.id === opts.targetRoutineId);
     const nextRoutines = state.routines.map((rt) => {
@@ -609,12 +584,7 @@ export function CalendarModule({ isDark, syncTick }: CalendarModuleProps) {
     window.addEventListener('pointercancel', onUp);
   };
 
-  const handleAddTask = (data: {
-    title: string;
-    duration: number;
-    categoryId: string;
-    optional: boolean;
-  }) => {
+  const handleAddTask = (data: SaveTaskPayload) => {
     if (!state) return;
     const nextTask: TaskBankItem = {
       id: `tsk_${Math.random().toString(36).slice(2, 10)}`,

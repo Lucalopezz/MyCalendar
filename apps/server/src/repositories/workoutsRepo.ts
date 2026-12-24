@@ -1,14 +1,42 @@
 import type {
   Exercise,
+  ExerciseSearchFilters,
   ExerciseSecondaryMuscle,
   MuscleGroup,
   MuscleRegion,
+  SessionWithPlanName,
+  UpdateMuscleTargetsInput,
+  UpdateWorkoutPlanInput,
   WorkoutPlan,
   WorkoutSession,
   WorkoutSessionExercise,
 } from '@meu-espaco/shared';
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
+
+export interface CreateWorkoutPlanRepoInput {
+  id: string;
+  name: string;
+  subtitle: string;
+  active: boolean;
+  weekSchedule: Record<string, string | null>;
+}
+
+export interface CreateWorkoutSessionRepoInput {
+  id: string;
+  name: string;
+  subtitle: string;
+  color: string;
+  exercises: WorkoutSessionExercise[];
+}
+
+export interface UpdateWorkoutSessionRepoInput {
+  name?: string;
+  subtitle?: string;
+  color?: string;
+  sortOrder?: number;
+  exercises?: WorkoutSessionExercise[];
+}
 
 export class WorkoutsRepository {
   constructor(private readonly db: Db) {}
@@ -34,7 +62,7 @@ export class WorkoutsRepository {
     }));
   }
 
-  updateMuscleTargets(items: Array<{ id: string; minSets: number; maxSets: number }>): MuscleGroup[] {
+  updateMuscleTargets(items: UpdateMuscleTargetsInput): MuscleGroup[] {
     withTransaction(this.db, () => {
       const stmt = this.db.prepare(
         'UPDATE muscle_groups SET min_sets = ?, max_sets = ? WHERE id = ?'
@@ -46,11 +74,7 @@ export class WorkoutsRepository {
     return this.listMuscleGroups();
   }
 
-  listExercises(filters?: {
-    search?: string;
-    muscleId?: string;
-    performedOnly?: boolean;
-  }): Exercise[] {
+  listExercises(filters?: ExerciseSearchFilters): Exercise[] {
     const where: string[] = [];
     const params: Array<string | number> = [];
 
@@ -258,7 +282,7 @@ export class WorkoutsRepository {
     return this.listPlans().find((p) => p.id === id) ?? null;
   }
 
-  getSessionById(sessionId: string): { session: WorkoutSession; planName: string } | null {
+  getSessionById(sessionId: string): SessionWithPlanName | null {
     const row = this.db
       .prepare(
         `SELECT ws.*, wp.name as plan_name
@@ -317,13 +341,7 @@ export class WorkoutsRepository {
     };
   }
 
-  createPlan(input: {
-    id: string;
-    name: string;
-    subtitle: string;
-    active: boolean;
-    weekSchedule: Record<string, string | null>;
-  }): WorkoutPlan {
+  createPlan(input: CreateWorkoutPlanRepoInput): WorkoutPlan {
     const now = new Date().toISOString();
     withTransaction(this.db, () => {
       if (input.active) {
@@ -345,15 +363,7 @@ export class WorkoutsRepository {
     return this.getPlanById(input.id)!;
   }
 
-  updatePlan(
-    id: string,
-    patch: {
-      name?: string;
-      subtitle?: string;
-      active?: boolean;
-      weekSchedule?: Record<string, string | null>;
-    }
-  ): WorkoutPlan | null {
+  updatePlan(id: string, patch: UpdateWorkoutPlanInput): WorkoutPlan | null {
     const existing = this.getPlanById(id);
     if (!existing) return null;
     const now = new Date().toISOString();
@@ -391,16 +401,7 @@ export class WorkoutsRepository {
     return Number(info.changes) > 0;
   }
 
-  createSession(
-    planId: string,
-    session: {
-      id: string;
-      name: string;
-      subtitle: string;
-      color: string;
-      exercises: WorkoutSessionExercise[];
-    }
-  ): WorkoutSession {
+  createSession(planId: string, session: CreateWorkoutSessionRepoInput): WorkoutSession {
     withTransaction(this.db, () => {
       const maxRow = this.db
         .prepare('SELECT COALESCE(MAX(sort_order), -1) as m FROM workout_sessions WHERE plan_id = ?')
@@ -440,13 +441,7 @@ export class WorkoutsRepository {
 
   updateSession(
     sessionId: string,
-    patch: {
-      name?: string;
-      subtitle?: string;
-      color?: string;
-      sortOrder?: number;
-      exercises?: WorkoutSessionExercise[];
-    }
+    patch: UpdateWorkoutSessionRepoInput
   ): WorkoutSession | null {
     const found = this.getSessionById(sessionId);
     if (!found) return null;

@@ -1,4 +1,8 @@
-import type { WeekDayIntegration, WeekDayKey } from '@meu-espaco/shared';
+import type {
+  UpdateWeekDayIntegrationInput,
+  WeekDayIntegration,
+  WeekDayKey,
+} from '@meu-espaco/shared';
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
 
@@ -47,11 +51,7 @@ export class IntegrationRepository {
 
   updateWeekDay(
     dayKey: WeekDayKey,
-    patch: {
-      routineId?: string;
-      workoutSessionId?: string | null;
-      dietTemplateId?: string | null;
-    }
+    patch: UpdateWeekDayIntegrationInput
   ): WeekDayIntegration | null {
     const cur = this.getWeekDay(dayKey);
     if (!cur) return null;

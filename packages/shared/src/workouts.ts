@@ -21,6 +21,7 @@ export const UpdateMuscleTargetsSchema = z.array(
     maxSets: z.number().min(0).max(60),
   })
 );
+export type UpdateMuscleTargetsInput = z.infer<typeof UpdateMuscleTargetsSchema>;
 
 export const ExerciseSecondaryMuscleSchema = z.object({
   muscleGroupId: z.string().min(1),
@@ -55,8 +56,10 @@ export const CreateExerciseSchema = z.object({
   notes: z.string().optional().default(''),
   performed: z.boolean().optional().default(true),
 });
+export type CreateExerciseInput = z.input<typeof CreateExerciseSchema>;
 
 export const UpdateExerciseSchema = CreateExerciseSchema.partial();
+export type UpdateExerciseInput = z.input<typeof UpdateExerciseSchema>;
 
 export const WorkoutSessionExerciseSchema = z.object({
   id: z.string().min(1),
@@ -81,6 +84,7 @@ export const UpsertSessionExerciseSchema = z.object({
   notes: z.string().optional().default(''),
   sortOrder: z.number().int().optional(),
 });
+export type UpsertSessionExerciseInput = z.input<typeof UpsertSessionExerciseSchema>;
 
 export const WorkoutSessionSchema = z.object({
   id: z.string().min(1),
@@ -99,6 +103,7 @@ export const CreateWorkoutSessionSchema = z.object({
   color: z.string().optional().default('#0b8043'),
   exercises: z.array(UpsertSessionExerciseSchema).optional().default([]),
 });
+export type CreateWorkoutSessionInput = z.input<typeof CreateWorkoutSessionSchema>;
 
 export const UpdateWorkoutSessionSchema = z.object({
   name: z.string().trim().min(1).optional(),
@@ -107,6 +112,7 @@ export const UpdateWorkoutSessionSchema = z.object({
   sortOrder: z.number().int().optional(),
   exercises: z.array(UpsertSessionExerciseSchema).optional(),
 });
+export type UpdateWorkoutSessionInput = z.input<typeof UpdateWorkoutSessionSchema>;
 
 export const WorkoutWeekScheduleSchema = z.record(WeekDayKeySchema, z.string().nullable());
 export type WorkoutWeekSchedule = Record<string, string | null>;
@@ -129,6 +135,7 @@ export const CreateWorkoutPlanSchema = z.object({
   active: z.boolean().optional().default(false),
   weekSchedule: z.record(z.string(), z.string().nullable()).optional().default({}),
 });
+export type CreateWorkoutPlanInput = z.input<typeof CreateWorkoutPlanSchema>;
 
 export const UpdateWorkoutPlanSchema = z.object({
   name: z.string().trim().min(1).optional(),
@@ -136,6 +143,7 @@ export const UpdateWorkoutPlanSchema = z.object({
   active: z.boolean().optional(),
   weekSchedule: z.record(z.string(), z.string().nullable()).optional(),
 });
+export type UpdateWorkoutPlanInput = z.input<typeof UpdateWorkoutPlanSchema>;
 
 export const MuscleVolumeEntrySchema = z.object({
   muscleGroupId: z.string(),
@@ -177,3 +185,16 @@ export const PlanVolumeSummarySchema = z.object({
   bySession: z.array(SessionVolumeSummarySchema),
 });
 export type PlanVolumeSummary = z.infer<typeof PlanVolumeSummarySchema>;
+
+export interface ExerciseSearchFilters {
+  search?: string;
+  muscleId?: string;
+  performedOnly?: boolean;
+}
+
+export type WorkoutPlanWithVolume = WorkoutPlan & { volume: PlanVolumeSummary };
+
+export interface SessionWithPlanName {
+  session: WorkoutSession;
+  planName: string;
+}

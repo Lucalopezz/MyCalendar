@@ -44,13 +44,16 @@ export const CreateFoodSchema = z.object({
   servingLabel: z.string().optional().default('100g'),
   notes: z.string().optional().default(''),
 });
+export type CreateFoodInput = z.input<typeof CreateFoodSchema>;
 
 export const UpdateFoodSchema = CreateFoodSchema.partial();
+export type UpdateFoodInput = z.input<typeof UpdateFoodSchema>;
 
 export const RecipeIngredientInputSchema = z.object({
   foodId: z.string().min(1),
   grams: z.number().positive(),
 });
+export type RecipeIngredientInput = z.infer<typeof RecipeIngredientInputSchema>;
 
 export const RecipeIngredientSchema = z.object({
   id: z.string().min(1),
@@ -82,8 +85,10 @@ export const CreateRecipeSchema = z.object({
   notes: z.string().optional().default(''),
   ingredients: z.array(RecipeIngredientInputSchema).min(1),
 });
+export type CreateRecipeInput = z.input<typeof CreateRecipeSchema>;
 
 export const UpdateRecipeSchema = CreateRecipeSchema.partial();
+export type UpdateRecipeInput = z.input<typeof UpdateRecipeSchema>;
 
 export const NutritionGoalsSchema = z.object({
   bodyWeightKg: z.number().positive().default(75),
@@ -106,6 +111,7 @@ export const UpdateNutritionGoalsSchema = z.object({
   fatPerKg: z.number().min(0).optional(),
   fiberG: z.number().min(0).optional(),
 });
+export type UpdateNutritionGoalsInput = z.infer<typeof UpdateNutritionGoalsSchema>;
 
 export const DietGoalTypeSchema = z.enum(['cutting', 'reverse', 'maintenance', 'bulking', 'custom']);
 export type DietGoalType = z.infer<typeof DietGoalTypeSchema>;
@@ -134,6 +140,7 @@ export const UpsertDietMealItemSchema = z.object({
   notes: z.string().optional().default(''),
   sortOrder: z.number().int().optional(),
 });
+export type UpsertDietMealItemInput = z.input<typeof UpsertDietMealItemSchema>;
 
 export const DietMealSchema = z.object({
   id: z.string().min(1),
@@ -155,6 +162,7 @@ export const UpsertDietMealSchema = z.object({
   sortOrder: z.number().int().optional(),
   items: z.array(UpsertDietMealItemSchema).optional().default([]),
 });
+export type UpsertDietMealInput = z.input<typeof UpsertDietMealSchema>;
 
 export const DietTemplateSchema = z.object({
   id: z.string().min(1),
@@ -186,6 +194,7 @@ export const CreateDietTemplateSchema = z.object({
   notes: z.string().optional().default(''),
   meals: z.array(UpsertDietMealSchema).optional().default([]),
 });
+export type CreateDietTemplateInput = z.input<typeof CreateDietTemplateSchema>;
 
 export const UpdateDietTemplateSchema = z.object({
   name: z.string().trim().min(1).optional(),
@@ -196,3 +205,11 @@ export const UpdateDietTemplateSchema = z.object({
   notes: z.string().optional(),
   meals: z.array(UpsertDietMealSchema).optional(),
 });
+export type UpdateDietTemplateInput = z.input<typeof UpdateDietTemplateSchema>;
+
+export interface FoodSearchOptions {
+  query?: string;
+  category?: string;
+  source?: FoodSource;
+  limit?: number;
+}

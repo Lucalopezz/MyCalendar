@@ -2,11 +2,18 @@ import type { Category } from '@meu-espaco/shared';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 
+export interface SaveTaskPayload {
+  title: string;
+  duration: number;
+  categoryId: string;
+  optional: boolean;
+}
+
 interface TaskModalProps {
   open: boolean;
   categories: Category[];
   onClose: () => void;
-  onSave: (data: { title: string; duration: number; categoryId: string; optional: boolean }) => void;
+  onSave: (data: SaveTaskPayload) => void;
 }
 
 export function TaskModal({ open, categories, onClose, onSave }: TaskModalProps) {

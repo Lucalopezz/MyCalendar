@@ -3,41 +3,55 @@ import type { DayType } from '@meu-espaco/shared';
 import type { Db } from './connection.js';
 import { withTransaction } from './connection.js';
 
+interface LegacySettings {
+  startHour?: number;
+  endHour?: number;
+  wakeTime?: string;
+  sleepTime?: string;
+  snapMinutes?: number;
+  hourHeight?: number;
+}
+
+interface LegacyCategory {
+  id: string;
+  name: string;
+  color: string;
+}
+
+interface LegacyBlock {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  categoryId?: string;
+  notes?: string;
+  optional?: boolean;
+}
+
+interface LegacyRoutine {
+  id: string;
+  name: string;
+  subtitle?: string;
+  color?: string;
+  visible?: boolean;
+  blocks?: LegacyBlock[];
+}
+
+interface LegacyTask {
+  id: string;
+  title: string;
+  duration?: number;
+  categoryId?: string;
+  notes?: string;
+  optional?: boolean;
+}
+
 interface LegacyState {
   updatedAt?: string;
-  settings?: {
-    startHour?: number;
-    endHour?: number;
-    wakeTime?: string;
-    sleepTime?: string;
-    snapMinutes?: number;
-    hourHeight?: number;
-  };
-  categories?: Array<{ id: string; name: string; color: string }>;
-  routines?: Array<{
-    id: string;
-    name: string;
-    subtitle?: string;
-    color?: string;
-    visible?: boolean;
-    blocks?: Array<{
-      id: string;
-      title: string;
-      start: string;
-      end: string;
-      categoryId?: string;
-      notes?: string;
-      optional?: boolean;
-    }>;
-  }>;
-  taskBank?: Array<{
-    id: string;
-    title: string;
-    duration?: number;
-    categoryId?: string;
-    notes?: string;
-    optional?: boolean;
-  }>;
+  settings?: LegacySettings;
+  categories?: LegacyCategory[];
+  routines?: LegacyRoutine[];
+  taskBank?: LegacyTask[];
   weekPlan?: Record<string, string>;
 }
 

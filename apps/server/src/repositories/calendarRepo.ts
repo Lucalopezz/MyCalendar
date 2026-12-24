@@ -5,10 +5,19 @@ import type {
   Routine,
   RoutineBlock,
   TaskBankItem,
+  UpdateSettingsInput,
   WeekPlan,
 } from '@meu-espaco/shared';
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
+
+export interface ReplaceCalendarStateInput {
+  settings: CalendarSettings;
+  categories: Category[];
+  routines: Routine[];
+  taskBank: TaskBankItem[];
+  weekPlan: WeekPlan;
+}
 
 export class CalendarRepository {
   constructor(private readonly db: Db) {}
@@ -47,7 +56,7 @@ export class CalendarRepository {
     };
   }
 
-  updateSettings(patch: Partial<CalendarSettings>): CalendarSettings {
+  updateSettings(patch: UpdateSettingsInput): CalendarSettings {
     const current = this.getSettings();
     const merged: CalendarSettings = { ...current, ...patch };
     this.db
@@ -446,13 +455,7 @@ export class CalendarRepository {
     return this.getWeekPlan();
   }
 
-  replaceFullState(input: {
-    settings: CalendarSettings;
-    categories: Category[];
-    routines: Routine[];
-    taskBank: TaskBankItem[];
-    weekPlan: WeekPlan;
-  }): string {
+  replaceFullState(input: ReplaceCalendarStateInput): string {
     let updatedAt = '';
     withTransaction(this.db, () => {
       // Preserve integration metadata (workout_session_id, diet_template_id) per day_key

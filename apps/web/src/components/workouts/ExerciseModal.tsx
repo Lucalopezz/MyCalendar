@@ -3,23 +3,25 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 
+export interface SaveExercisePayload {
+  id?: string;
+  name: string;
+  primaryMuscleId: string;
+  secondaryMuscles: ExerciseSecondaryMuscle[];
+  equipment: string;
+  baseLoadKg: number | null;
+  defaultSets: number;
+  repRange: string;
+  notes: string;
+  performed: boolean;
+}
+
 interface ExerciseModalProps {
   open: boolean;
   exercise: Exercise | null;
   muscles: MuscleGroup[];
   onClose: () => void;
-  onSave: (payload: {
-    id?: string;
-    name: string;
-    primaryMuscleId: string;
-    secondaryMuscles: ExerciseSecondaryMuscle[];
-    equipment: string;
-    baseLoadKg: number | null;
-    defaultSets: number;
-    repRange: string;
-    notes: string;
-    performed: boolean;
-  }) => Promise<void>;
+  onSave: (payload: SaveExercisePayload) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
 }
 

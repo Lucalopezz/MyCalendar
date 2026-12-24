@@ -27,6 +27,22 @@ export interface ActiveColumn {
   routine: Routine;
 }
 
+export interface OpenBlockModalOptions {
+  routineId: string;
+  block?: RoutineBlock | null;
+  start?: string;
+  end?: string;
+}
+
+export interface MoveOrResizeBlockOptions {
+  sourceRoutineId: string;
+  targetRoutineId: string;
+  block: RoutineBlock;
+  newStart: string;
+  newEnd: string;
+  isCopy: boolean;
+}
+
 interface CalendarGridProps {
   state: CalendarState;
   subView: 'compare' | 'week';
@@ -36,20 +52,8 @@ interface CalendarGridProps {
   dragRoutinePreview: Routine | null;
   onSelectWeekRoutine: (dayKey: WeekDayKey, routineId: string) => void;
   onStartTemplateDrag: (e: React.PointerEvent, routine: Routine, clickAppliesToday: boolean) => void;
-  onOpenBlockModal: (opts: {
-    routineId: string;
-    block?: RoutineBlock | null;
-    start?: string;
-    end?: string;
-  }) => void;
-  onMoveOrResizeBlock: (opts: {
-    sourceRoutineId: string;
-    targetRoutineId: string;
-    block: RoutineBlock;
-    newStart: string;
-    newEnd: string;
-    isCopy: boolean;
-  }) => void;
+  onOpenBlockModal: (opts: OpenBlockModalOptions) => void;
+  onMoveOrResizeBlock: (opts: MoveOrResizeBlockOptions) => void;
   onDuplicateRoutine: (routineId: string) => void;
   onOpenUnifiedDay: (dayKey: WeekDayKey) => void;
 }

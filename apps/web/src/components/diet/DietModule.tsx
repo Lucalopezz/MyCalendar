@@ -1,4 +1,11 @@
-import type { DietGoalType, DietTemplate, Food, NutritionGoals, Recipe } from '@meu-espaco/shared';
+import type {
+  DietGoalType,
+  DietTemplate,
+  Food,
+  NutritionGoals,
+  Recipe,
+  UpsertDietMealInput,
+} from '@meu-espaco/shared';
 import {
   ChefHat,
   Clock,
@@ -126,21 +133,7 @@ export function DietModule({ syncTick }: DietModuleProps) {
 
   const saveTemplateMeals = async (
     tpl: DietTemplate,
-    nextMeals: Array<{
-      id?: string;
-      name: string;
-      suggestedTime: string | null;
-      notes: string;
-      items: Array<{
-        id?: string;
-        itemType: 'food' | 'recipe';
-        foodId: string | null;
-        recipeId: string | null;
-        grams: number;
-        servings: number | null;
-        notes: string;
-      }>;
-    }>,
+    nextMeals: UpsertDietMealInput[],
     toastMsg?: string
   ) => {
     try {

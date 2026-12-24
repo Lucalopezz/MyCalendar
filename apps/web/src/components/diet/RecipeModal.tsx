@@ -1,4 +1,4 @@
-import type { Recipe } from '@meu-espaco/shared';
+import type { Recipe, RecipeIngredientInput } from '@meu-espaco/shared';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
@@ -10,18 +10,20 @@ interface DraftIngredient {
   grams: number;
 }
 
+export interface SaveRecipePayload {
+  id?: string;
+  name: string;
+  category: string;
+  servings: number;
+  notes: string;
+  ingredients: RecipeIngredientInput[];
+}
+
 interface RecipeModalProps {
   open: boolean;
   recipe: Recipe | null;
   onClose: () => void;
-  onSave: (payload: {
-    id?: string;
-    name: string;
-    category: string;
-    servings: number;
-    notes: string;
-    ingredients: Array<{ foodId: string; grams: number }>;
-  }) => Promise<void>;
+  onSave: (payload: SaveRecipePayload) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
 }
 

@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '../ui/Modal';
 
-interface DraftSessionExercise {
+export interface DraftSessionExercise {
   exerciseId: string;
   sets: number;
   repRange: string;
@@ -12,19 +12,21 @@ interface DraftSessionExercise {
   notes: string;
 }
 
+export interface SaveSessionPayload {
+  sessionId?: string;
+  name: string;
+  subtitle: string;
+  color: string;
+  exercises: DraftSessionExercise[];
+}
+
 interface SessionModalProps {
   open: boolean;
   session: WorkoutSession | null;
   exercises: Exercise[];
   muscles: MuscleGroup[];
   onClose: () => void;
-  onSave: (payload: {
-    sessionId?: string;
-    name: string;
-    subtitle: string;
-    color: string;
-    exercises: DraftSessionExercise[];
-  }) => Promise<void>;
+  onSave: (payload: SaveSessionPayload) => Promise<void>;
   onDelete?: (sessionId: string) => Promise<void>;
 }
 

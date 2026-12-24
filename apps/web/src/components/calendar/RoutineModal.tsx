@@ -2,21 +2,23 @@ import type { DayType, DietTemplate, Routine } from '@meu-espaco/shared';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 
+export interface SaveRoutinePayload {
+  id?: string;
+  name: string;
+  subtitle: string;
+  color: string;
+  dayType: DayType;
+  defaultDietTemplateId: string | null;
+  cloneFromId?: string;
+}
+
 interface RoutineModalProps {
   open: boolean;
   routine: Routine | null;
   routines: Routine[];
   dietTemplates: DietTemplate[];
   onClose: () => void;
-  onSave: (data: {
-    id?: string;
-    name: string;
-    subtitle: string;
-    color: string;
-    dayType: DayType;
-    defaultDietTemplateId: string | null;
-    cloneFromId?: string;
-  }) => void;
+  onSave: (data: SaveRoutinePayload) => void;
   onDelete: (id: string) => void;
 }
 

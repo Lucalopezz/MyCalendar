@@ -2,23 +2,25 @@ import type { Food } from '@meu-espaco/shared';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 
+export interface SaveFoodPayload {
+  id?: string;
+  name: string;
+  category: string;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  servingSizeG: number;
+  servingLabel: string;
+  notes: string;
+}
+
 interface FoodModalProps {
   open: boolean;
   food: Food | null;
   onClose: () => void;
-  onSave: (payload: {
-    id?: string;
-    name: string;
-    category: string;
-    kcal: number;
-    proteinG: number;
-    carbsG: number;
-    fatG: number;
-    fiberG: number;
-    servingSizeG: number;
-    servingLabel: string;
-    notes: string;
-  }) => Promise<void>;
+  onSave: (payload: SaveFoodPayload) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
 }
 

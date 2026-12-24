@@ -1,11 +1,20 @@
 import type {
+  CreateExerciseInput,
+  CreateWorkoutPlanInput,
+  CreateWorkoutSessionInput,
   Exercise,
-  ExerciseSecondaryMuscle,
+  ExerciseSearchFilters,
   MuscleGroup,
   MuscleVolumeEntry,
   PlanVolumeSummary,
   SessionVolumeSummary,
+  SessionWithPlanName,
+  UpdateExerciseInput,
+  UpdateMuscleTargetsInput,
+  UpdateWorkoutPlanInput,
+  UpdateWorkoutSessionInput,
   WorkoutPlan,
+  WorkoutPlanWithVolume,
   WorkoutSession,
   WorkoutSessionExercise,
 } from '@meu-espaco/shared';
@@ -125,7 +134,7 @@ export class WorkoutsService {
     return this.repo.listMuscleGroups();
   }
 
-  updateMuscleTargets(items: Array<{ id: string; minSets: number; maxSets: number }>): MuscleGroup[] {
+  updateMuscleTargets(items: UpdateMuscleTargetsInput): MuscleGroup[] {
     for (const item of items) {
       if (item.maxSets < item.minSets) {
         throw badRequest(`Faixa inválida para "${item.id}": máximo precisa ser >= mínimo.`);
@@ -134,41 +143,30 @@ export class WorkoutsService {
     return this.repo.updateMuscleTargets(items);
   }
 
-  listExercises(filters?: {
-    search?: string;
-    muscleId?: string;
-    performedOnly?: boolean;
-  }): Exercise[] {
+  listExercises(filters?: ExerciseSearchFilters): Exercise[] {
     return this.repo.listExercises(filters);
   }
 
-  createExercise(input: {
-    id?: string;
-    name: string;
-    primaryMuscleId: string;
-    secondaryMuscles?: ExerciseSecondaryMuscle[];
-    equipment?: string;
-    baseLoadKg?: number | null;
-    defaultSets?: number;
-    repRange?: string;
-    notes?: string;
-    performed?: boolean;
-  }): Exercise {
+  createExercise(input: CreateExerciseInput): Exercise {
     const muscles = new Set(this.repo.listMuscleGroups().map((m) => m.id));
     if (!muscles.has(input.primaryMuscleId)) {
       throw badRequest(`Grupamento muscular primário inválido: ${input.primaryMuscleId}`);
     }
-    for (const sec of input.secondaryMuscles ?? []) {
+    const secondaryMuscles = (input.secondaryMuscles ?? []).map((sec) => {
       if (!muscles.has(sec.muscleGroupId)) {
         throw badRequest(`Grupamento muscular secundário inválido: ${sec.muscleGroupId}`);
       }
-    }
+      return {
+        muscleGroupId: sec.muscleGroupId,
+        factor: sec.factor ?? 0.5,
+      };
+    });
 
     return this.repo.createExercise({
       id: input.id || makeId('ex'),
       name: input.name.trim(),
       primaryMuscleId: input.primaryMuscleId,
-      secondaryMuscles: input.secondaryMuscles ?? [],
+      secondaryMuscles,
       equipment: (input.equipment ?? '').trim(),
       baseLoadKg: input.baseLoadKg ?? null,
       defaultSets: input.defaultSets ?? 3,
@@ -179,20 +177,7 @@ export class WorkoutsService {
     });
   }
 
-  updateExercise(
-    id: string,
-    patch: {
-      name?: string;
-      primaryMuscleId?: string;
-      secondaryMuscles?: ExerciseSecondaryMuscle[];
-      equipment?: string;
-      baseLoadKg?: number | null;
-      defaultSets?: number;
-      repRange?: string;
-      notes?: string;
-      performed?: boolean;
-    }
-  ): Exercise {
+  updateExercise(id: string, patch: UpdateExerciseInput): Exercise {
     const existing = this.repo.getExerciseById(id);
     if (!existing) throw notFound('Exercício não encontrado.');
 
@@ -200,7 +185,12 @@ export class WorkoutsService {
       ...existing,
       name: patch.name !== undefined ? patch.name.trim() : existing.name,
       primaryMuscleId: patch.primaryMuscleId ?? existing.primaryMuscleId,
-      secondaryMuscles: patch.secondaryMuscles ?? existing.secondaryMuscles,
+      secondaryMuscles: patch.secondaryMuscles
+        ? patch.secondaryMuscles.map((sec) => ({
+            muscleGroupId: sec.muscleGroupId,
+            factor: sec.factor ?? 0.5,
+          }))
+        : existing.secondaryMuscles,
       equipment: patch.equipment !== undefined ? patch.equipment.trim() : existing.equipment,
       baseLoadKg: patch.baseLoadKg !== undefined ? patch.baseLoadKg : existing.baseLoadKg,
       defaultSets: patch.defaultSets ?? existing.defaultSets,
@@ -216,7 +206,7 @@ export class WorkoutsService {
     if (!ok) throw notFound('Exercício não encontrado.');
   }
 
-  listPlans(): Array<WorkoutPlan & { volume: PlanVolumeSummary }> {
+  listPlans(): WorkoutPlanWithVolume[] {
     const muscles = this.repo.listMuscleGroups();
     return this.repo.listPlans().map((p) => ({
       ...p,
@@ -224,7 +214,7 @@ export class WorkoutsService {
     }));
   }
 
-  getPlan(id: string): WorkoutPlan & { volume: PlanVolumeSummary } {
+  getPlan(id: string): WorkoutPlanWithVolume {
     const plan = this.repo.getPlanById(id);
     if (!plan) throw notFound('Plano de treino não encontrado.');
     return {
@@ -239,12 +229,7 @@ export class WorkoutsService {
     return computePlanVolume(plan, this.repo.listMuscleGroups());
   }
 
-  createPlan(input: {
-    name: string;
-    subtitle?: string;
-    active?: boolean;
-    weekSchedule?: Record<string, string | null>;
-  }): WorkoutPlan & { volume: PlanVolumeSummary } {
+  createPlan(input: CreateWorkoutPlanInput): WorkoutPlanWithVolume {
     const created = this.repo.createPlan({
       id: makeId('wp'),
       name: input.name.trim(),
@@ -255,21 +240,13 @@ export class WorkoutsService {
     return this.getPlan(created.id);
   }
 
-  updatePlan(
-    id: string,
-    patch: {
-      name?: string;
-      subtitle?: string;
-      active?: boolean;
-      weekSchedule?: Record<string, string | null>;
-    }
-  ): WorkoutPlan & { volume: PlanVolumeSummary } {
+  updatePlan(id: string, patch: UpdateWorkoutPlanInput): WorkoutPlanWithVolume {
     const updated = this.repo.updatePlan(id, patch);
     if (!updated) throw notFound('Plano de treino não encontrado.');
     return this.getPlan(id);
   }
 
-  duplicatePlan(id: string, name?: string): WorkoutPlan & { volume: PlanVolumeSummary } {
+  duplicatePlan(id: string, name?: string): WorkoutPlanWithVolume {
     const orig = this.repo.getPlanById(id);
     if (!orig) throw notFound('Plano de treino não encontrado.');
 
@@ -317,24 +294,7 @@ export class WorkoutsService {
     if (!ok) throw notFound('Plano de treino não encontrado.');
   }
 
-  createSession(
-    planId: string,
-    input: {
-      name: string;
-      subtitle?: string;
-      color?: string;
-      exercises?: Array<{
-        id?: string;
-        exerciseId: string;
-        sets?: number;
-        repRange?: string;
-        baseLoadKg?: number | null;
-        restSeconds?: number;
-        notes?: string;
-        sortOrder?: number;
-      }>;
-    }
-  ): WorkoutSession {
+  createSession(planId: string, input: CreateWorkoutSessionInput): WorkoutSession {
     if (!this.repo.getPlanById(planId)) throw notFound('Plano de treino não encontrado.');
     const exercises: WorkoutSessionExercise[] = (input.exercises ?? []).map((e, idx) => ({
       id: e.id || makeId('wse'),
@@ -355,25 +315,7 @@ export class WorkoutsService {
     });
   }
 
-  updateSession(
-    sessionId: string,
-    patch: {
-      name?: string;
-      subtitle?: string;
-      color?: string;
-      sortOrder?: number;
-      exercises?: Array<{
-        id?: string;
-        exerciseId: string;
-        sets?: number;
-        repRange?: string;
-        baseLoadKg?: number | null;
-        restSeconds?: number;
-        notes?: string;
-        sortOrder?: number;
-      }>;
-    }
-  ): WorkoutSession {
+  updateSession(sessionId: string, patch: UpdateWorkoutSessionInput): WorkoutSession {
     const mappedExercises = patch.exercises?.map((e, idx) => ({
       id: e.id || makeId('wse'),
       exerciseId: e.exerciseId,
@@ -398,7 +340,7 @@ export class WorkoutsService {
     if (!ok) throw notFound('Sessão de treino não encontrada.');
   }
 
-  getSessionWithPlan(sessionId: string): { session: WorkoutSession; planName: string } | null {
+  getSessionWithPlan(sessionId: string): SessionWithPlanName | null {
     return this.repo.getSessionById(sessionId);
   }
 }

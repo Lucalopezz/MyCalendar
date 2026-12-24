@@ -1,11 +1,19 @@
 import type {
   DietGoalType,
   Food,
+  FoodSearchOptions,
   FoodSource,
   NutritionGoals,
+  UpdateNutritionGoalsInput,
 } from '@meu-espaco/shared';
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
+
+export interface RawRecipeIngredientRow {
+  id: string;
+  foodId: string;
+  grams: number;
+}
 
 export interface RawRecipeRow {
   id: string;
@@ -13,11 +21,28 @@ export interface RawRecipeRow {
   category: string;
   servings: number;
   notes: string;
-  ingredients: Array<{
-    id: string;
-    foodId: string;
-    grams: number;
-  }>;
+  ingredients: RawRecipeIngredientRow[];
+}
+
+export interface RawDietMealItemRow {
+  id: string;
+  itemType: 'food' | 'recipe';
+  foodId: string | null;
+  recipeId: string | null;
+  grams: number;
+  servings: number | null;
+  notes: string;
+  sortOrder: number;
+}
+
+export interface RawDietMealRow {
+  id: string;
+  templateId: string;
+  name: string;
+  suggestedTime: string | null;
+  notes: string;
+  sortOrder: number;
+  items: RawDietMealItemRow[];
 }
 
 export interface RawDietTemplateRow {
@@ -30,27 +55,10 @@ export interface RawDietTemplateRow {
   notes: string;
   createdAt: string;
   updatedAt: string;
-  meals: Array<{
-    id: string;
-    templateId: string;
-    name: string;
-    suggestedTime: string | null;
-    notes: string;
-    sortOrder: number;
-    items: Array<{
-      id: string;
-      itemType: 'food' | 'recipe';
-      foodId: string | null;
-      recipeId: string | null;
-      grams: number;
-      servings: number | null;
-      notes: string;
-      sortOrder: number;
-    }>;
-  }>;
+  meals: RawDietMealRow[];
 }
 
-function mapFoodRow(r: {
+type FoodDbRow = {
   id: string;
   name: string;
   category: string;
@@ -65,7 +73,9 @@ function mapFoodRow(r: {
   serving_size_g: number;
   serving_label: string;
   notes: string;
-}): Food {
+};
+
+function mapFoodRow(r: FoodDbRow): Food {
   return {
     id: r.id,
     name: r.name,
@@ -97,12 +107,7 @@ function buildFtsQuery(raw: string): string | null {
 export class DietRepository {
   constructor(private readonly db: Db) {}
 
-  searchFoods(opts?: {
-    query?: string;
-    category?: string;
-    source?: FoodSource;
-    limit?: number;
-  }): Food[] {
+  searchFoods(opts?: FoodSearchOptions): Food[] {
     const limit = Math.min(200, Math.max(1, opts?.limit ?? 60));
     const where: string[] = [];
     const params: Array<string | number> = [];
@@ -128,7 +133,7 @@ export class DietRepository {
         ORDER BY CASE WHEN f.source = 'custom' THEN 0 ELSE 1 END, bm25(foods_fts), LENGTH(f.name) ASC
         LIMIT ?
       `;
-      const rows = this.db.prepare(sql).all(ftsQuery, ...params, limit) as Array<Parameters<typeof mapFoodRow>[0]>;
+      const rows = this.db.prepare(sql).all(ftsQuery, ...params, limit) as FoodDbRow[];
       return rows.map(mapFoodRow);
     }
 
@@ -140,7 +145,7 @@ export class DietRepository {
       ORDER BY CASE WHEN f.source = 'custom' THEN 0 ELSE 1 END, f.name ASC
       LIMIT ?
     `;
-    const rows = this.db.prepare(sql).all(...params, limit) as Array<Parameters<typeof mapFoodRow>[0]>;
+    const rows = this.db.prepare(sql).all(...params, limit) as FoodDbRow[];
     return rows.map(mapFoodRow);
   }
 
@@ -152,13 +157,13 @@ export class DietRepository {
   }
 
   getAllFoodsMap(): Map<string, Food> {
-    const rows = this.db.prepare('SELECT * FROM foods').all() as Array<Parameters<typeof mapFoodRow>[0]>;
+    const rows = this.db.prepare('SELECT * FROM foods').all() as FoodDbRow[];
     return new Map(rows.map((r) => [r.id, mapFoodRow(r)]));
   }
 
   getFoodById(id: string): Food | null {
     const row = this.db.prepare('SELECT * FROM foods WHERE id = ?').get(id) as
-      | Parameters<typeof mapFoodRow>[0]
+      | FoodDbRow
       | undefined;
     return row ? mapFoodRow(row) : null;
   }
@@ -302,7 +307,7 @@ export class DietRepository {
     };
   }
 
-  updateGoals(patch: Partial<NutritionGoals>): NutritionGoals {
+  updateGoals(patch: UpdateNutritionGoalsInput): NutritionGoals {
     const cur = this.getGoals();
     const merged = { ...cur, ...patch };
     this.db

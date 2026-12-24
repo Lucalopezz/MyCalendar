@@ -2,10 +2,19 @@ import type {
   CalendarSettings,
   CalendarState,
   Category,
+  CreateBlockInput,
+  CreateCategoryInput,
+  CreateRoutineInput,
+  CreateTaskInput,
+  DuplicateRoutineInput,
+  PutStateInput,
   Routine,
   RoutineBlock,
   RoutineStats,
   TaskBankItem,
+  UpdateBlockInput,
+  UpdateRoutineInput,
+  UpdateSettingsInput,
   WeekPlan,
 } from '@meu-espaco/shared';
 import { badRequest, notFound } from '../http/errors.js';
@@ -44,15 +53,7 @@ export function formatDuration(mins: number): string {
   return `${h}h${String(m).padStart(2, '0')}`;
 }
 
-export function normalizeBlock(raw: {
-  id?: string;
-  title: string;
-  start: string;
-  end: string;
-  categoryId?: string;
-  notes?: string;
-  optional?: boolean;
-}): RoutineBlock {
+export function normalizeBlock(raw: CreateBlockInput): RoutineBlock {
   const start = parseTimeToMinutes(raw.start);
   const end = parseTimeToMinutes(raw.end);
   if (start === null || end === null || end <= start) {
@@ -150,37 +151,7 @@ export class CalendarService {
     };
   }
 
-  replaceState(body: {
-    settings?: Partial<CalendarSettings>;
-    categories: Category[];
-    routines: Array<{
-      id?: string;
-      name: string;
-      subtitle?: string;
-      color?: string;
-      visible?: boolean;
-      dayType?: Routine['dayType'];
-      defaultDietTemplateId?: string | null;
-      blocks?: Array<{
-        id?: string;
-        title: string;
-        start: string;
-        end: string;
-        categoryId?: string;
-        notes?: string;
-        optional?: boolean;
-      }>;
-    }>;
-    taskBank?: Array<{
-      id?: string;
-      title: string;
-      duration?: number;
-      categoryId?: string;
-      notes?: string;
-      optional?: boolean;
-    }>;
-    weekPlan?: WeekPlan;
-  }): CalendarState {
+  replaceState(body: PutStateInput): CalendarState {
     if (body.routines.length === 0) {
       throw badRequest('Mantenha pelo menos uma rotina.');
     }
@@ -207,9 +178,15 @@ export class CalendarService {
       optional: Boolean(t.optional),
     }));
 
+    const categories: Category[] = body.categories.map((c) => ({
+      id: c.id,
+      name: c.name.trim(),
+      color: c.color || '#1a73e8',
+    }));
+
     this.repo.replaceFullState({
       settings: mergedSettings,
-      categories: body.categories,
+      categories,
       routines,
       taskBank,
       weekPlan: body.weekPlan ?? {},
@@ -248,7 +225,7 @@ export class CalendarService {
     return lines.join('\n');
   }
 
-  updateSettings(patch: Partial<CalendarSettings>): CalendarSettings {
+  updateSettings(patch: UpdateSettingsInput): CalendarSettings {
     const cur = this.repo.getSettings();
     const startHour = patch.startHour ?? cur.startHour;
     const endHour = patch.endHour ?? cur.endHour;
@@ -281,24 +258,7 @@ export class CalendarService {
     return { ...r, stats: computeRoutineStats(r, this.repo.getSettings()) };
   }
 
-  createRoutine(input: {
-    id?: string;
-    name: string;
-    subtitle?: string;
-    color?: string;
-    visible?: boolean;
-    dayType?: Routine['dayType'];
-    defaultDietTemplateId?: string | null;
-    blocks?: Array<{
-      id?: string;
-      title: string;
-      start: string;
-      end: string;
-      categoryId?: string;
-      notes?: string;
-      optional?: boolean;
-    }>;
-  }): Routine {
+  createRoutine(input: CreateRoutineInput): Routine {
     const routine: Routine = {
       id: input.id || makeId('rt'),
       name: input.name.trim(),
@@ -313,26 +273,7 @@ export class CalendarService {
     return this.getRoutine(routine.id);
   }
 
-  updateRoutine(
-    id: string,
-    patch: {
-      name?: string;
-      subtitle?: string;
-      color?: string;
-      visible?: boolean;
-      dayType?: Routine['dayType'];
-      defaultDietTemplateId?: string | null;
-      blocks?: Array<{
-        id?: string;
-        title: string;
-        start: string;
-        end: string;
-        categoryId?: string;
-        notes?: string;
-        optional?: boolean;
-      }>;
-    }
-  ): Routine {
+  updateRoutine(id: string, patch: UpdateRoutineInput): Routine {
     const cur = this.repo.getRoutineById(id);
     if (!cur) throw notFound('Rotina não encontrada.');
 
@@ -354,7 +295,7 @@ export class CalendarService {
     return this.getRoutine(id);
   }
 
-  duplicateRoutine(id: string, overrides?: { name?: string; subtitle?: string; color?: string }): Routine {
+  duplicateRoutine(id: string, overrides?: DuplicateRoutineInput): Routine {
     const orig = this.repo.getRoutineById(id);
     if (!orig) throw notFound('Rotina não encontrada.');
 
@@ -385,37 +326,14 @@ export class CalendarService {
     return target;
   }
 
-  addBlock(
-    routineId: string,
-    input: {
-      id?: string;
-      title: string;
-      start: string;
-      end: string;
-      categoryId?: string;
-      notes?: string;
-      optional?: boolean;
-    }
-  ): RoutineBlock {
+  addBlock(routineId: string, input: CreateBlockInput): RoutineBlock {
     const rt = this.repo.getRoutineById(routineId);
     if (!rt) throw notFound('Rotina não encontrada.');
     const blk = normalizeBlock(input);
     return this.repo.addBlock(routineId, blk);
   }
 
-  updateBlock(
-    routineId: string,
-    blockId: string,
-    patch: {
-      title?: string;
-      start?: string;
-      end?: string;
-      categoryId?: string;
-      notes?: string;
-      optional?: boolean;
-      targetRoutineId?: string;
-    }
-  ): RoutineBlock {
+  updateBlock(routineId: string, blockId: string, patch: UpdateBlockInput): RoutineBlock {
     const rt = this.repo.getRoutineById(routineId);
     if (!rt) throw notFound('Rotina não encontrada.');
     const existing = rt.blocks.find((b) => b.id === blockId);
@@ -448,14 +366,7 @@ export class CalendarService {
     return this.repo.listTasks();
   }
 
-  createTask(input: {
-    id?: string;
-    title: string;
-    duration?: number;
-    categoryId?: string;
-    notes?: string;
-    optional?: boolean;
-  }): TaskBankItem {
+  createTask(input: CreateTaskInput): TaskBankItem {
     const task: TaskBankItem = {
       id: input.id || makeId('tsk'),
       title: input.title.trim(),
@@ -477,7 +388,7 @@ export class CalendarService {
     return this.repo.listCategories();
   }
 
-  createCategory(input: { id?: string; name: string; color?: string }): Category {
+  createCategory(input: CreateCategoryInput): Category {
     return this.repo.createCategory({
       id: input.id || makeId('cat'),
       name: input.name.trim(),

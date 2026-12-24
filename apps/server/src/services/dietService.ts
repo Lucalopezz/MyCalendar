@@ -1,14 +1,21 @@
 import type {
-  DietGoalType,
+  CreateDietTemplateInput,
+  CreateFoodInput,
+  CreateRecipeInput,
   DietMeal,
   DietMealItem,
   DietTemplate,
   Food,
-  FoodSource,
+  FoodSearchOptions,
   Nutrients,
   NutritionGoals,
   Recipe,
   RecipeIngredient,
+  UpdateDietTemplateInput,
+  UpdateFoodInput,
+  UpdateNutritionGoalsInput,
+  UpdateRecipeInput,
+  UpsertDietMealInput,
 } from '@meu-espaco/shared';
 import { badRequest, notFound } from '../http/errors.js';
 import { makeId, round2 } from '../http/utils.js';
@@ -214,12 +221,7 @@ function hydrateTemplate(
 export class DietService {
   constructor(private readonly repo: DietRepository) {}
 
-  searchFoods(opts?: {
-    query?: string;
-    category?: string;
-    source?: FoodSource;
-    limit?: number;
-  }): Food[] {
+  searchFoods(opts?: FoodSearchOptions): Food[] {
     return this.repo.searchFoods(opts);
   }
 
@@ -227,19 +229,7 @@ export class DietService {
     return this.repo.listFoodCategories();
   }
 
-  createFood(input: {
-    name: string;
-    category?: string;
-    kcal: number;
-    proteinG: number;
-    carbsG: number;
-    fatG: number;
-    fiberG?: number;
-    sodiumMg?: number;
-    servingSizeG?: number;
-    servingLabel?: string;
-    notes?: string;
-  }): Food {
+  createFood(input: CreateFoodInput): Food {
     return this.repo.createFood({
       id: makeId('food'),
       name: input.name.trim(),
@@ -258,22 +248,7 @@ export class DietService {
     });
   }
 
-  updateFood(
-    id: string,
-    patch: Partial<{
-      name: string;
-      category: string;
-      kcal: number;
-      proteinG: number;
-      carbsG: number;
-      fatG: number;
-      fiberG: number;
-      sodiumMg: number;
-      servingSizeG: number;
-      servingLabel: string;
-      notes: string;
-    }>
-  ): Food {
+  updateFood(id: string, patch: UpdateFoodInput): Food {
     const existing = this.repo.getFoodById(id);
     if (!existing) throw notFound('Alimento não encontrado.');
     if (existing.source === 'taco') {
@@ -312,13 +287,7 @@ export class DietService {
     return hydrateRecipe(raw, this.repo.getAllFoodsMap());
   }
 
-  createRecipe(input: {
-    name: string;
-    category?: string;
-    servings?: number;
-    notes?: string;
-    ingredients: Array<{ foodId: string; grams: number }>;
-  }): Recipe {
+  createRecipe(input: CreateRecipeInput): Recipe {
     const foodsMap = this.repo.getAllFoodsMap();
     for (const ing of input.ingredients) {
       if (!foodsMap.has(ing.foodId)) {
@@ -343,16 +312,7 @@ export class DietService {
     return hydrateRecipe(saved, foodsMap);
   }
 
-  updateRecipe(
-    id: string,
-    patch: Partial<{
-      name: string;
-      category: string;
-      servings: number;
-      notes: string;
-      ingredients: Array<{ foodId: string; grams: number }>;
-    }>
-  ): Recipe {
+  updateRecipe(id: string, patch: UpdateRecipeInput): Recipe {
     const existing = this.repo.getRawRecipeById(id);
     if (!existing) throw notFound('Receita não encontrada.');
     const foodsMap = this.repo.getAllFoodsMap();
@@ -391,7 +351,7 @@ export class DietService {
     return this.repo.getGoals();
   }
 
-  updateGoals(patch: Partial<NutritionGoals>): NutritionGoals {
+  updateGoals(patch: UpdateNutritionGoalsInput): NutritionGoals {
     return this.repo.updateGoals(patch);
   }
 
@@ -417,31 +377,7 @@ export class DietService {
     return hydrateTemplate(raw, foodsMap, recipesMap, goals.bodyWeightKg);
   }
 
-  createTemplate(input: {
-    name: string;
-    subtitle?: string;
-    goalType?: DietGoalType;
-    color?: string;
-    visible?: boolean;
-    notes?: string;
-    meals?: Array<{
-      id?: string;
-      name: string;
-      suggestedTime?: string | null;
-      notes?: string;
-      sortOrder?: number;
-      items?: Array<{
-        id?: string;
-        itemType: 'food' | 'recipe';
-        foodId?: string | null;
-        recipeId?: string | null;
-        grams?: number;
-        servings?: number | null;
-        notes?: string;
-        sortOrder?: number;
-      }>;
-    }>;
-  }): DietTemplate {
+  createTemplate(input: CreateDietTemplateInput): DietTemplate {
     const now = new Date().toISOString();
     const id = makeId('dt');
     const recipesMap = new Map(this.listRecipes().map((r) => [r.id, r]));
@@ -468,34 +404,7 @@ export class DietService {
     return this.getTemplate(id);
   }
 
-  updateTemplate(
-    id: string,
-    patch: {
-      name?: string;
-      subtitle?: string;
-      goalType?: DietGoalType;
-      color?: string;
-      visible?: boolean;
-      notes?: string;
-      meals?: Array<{
-        id?: string;
-        name: string;
-        suggestedTime?: string | null;
-        notes?: string;
-        sortOrder?: number;
-        items?: Array<{
-          id?: string;
-          itemType: 'food' | 'recipe';
-          foodId?: string | null;
-          recipeId?: string | null;
-          grams?: number;
-          servings?: number | null;
-          notes?: string;
-          sortOrder?: number;
-        }>;
-      }>;
-    }
-  ): DietTemplate {
+  updateTemplate(id: string, patch: UpdateDietTemplateInput): DietTemplate {
     const existing = this.repo.getRawTemplateById(id);
     if (!existing) throw notFound('Template de dieta não encontrado.');
     const now = new Date().toISOString();
@@ -567,23 +476,7 @@ export class DietService {
 
   private normalizeMealsInput(
     templateId: string,
-    meals: Array<{
-      id?: string;
-      name: string;
-      suggestedTime?: string | null;
-      notes?: string;
-      sortOrder?: number;
-      items?: Array<{
-        id?: string;
-        itemType: 'food' | 'recipe';
-        foodId?: string | null;
-        recipeId?: string | null;
-        grams?: number;
-        servings?: number | null;
-        notes?: string;
-        sortOrder?: number;
-      }>;
-    }>,
+    meals: UpsertDietMealInput[],
     recipesMap: Map<string, Recipe>
   ): RawDietTemplateRow['meals'] {
     return meals.map((m, mIdx) => ({

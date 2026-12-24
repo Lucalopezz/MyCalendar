@@ -2,23 +2,57 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   CalendarSettings,
   CalendarState,
+  CreateDietTemplateInput,
+  CreateExerciseInput,
+  CreateFoodInput,
+  CreateRecipeInput,
+  CreateWorkoutPlanInput,
+  CreateWorkoutSessionInput,
   DietTemplate,
   Exercise,
   Food,
   FoodSource,
   MuscleGroup,
   NutritionGoals,
-  PlanVolumeSummary,
+  PutStateInput,
   Recipe,
   Routine,
   UnifiedDayView,
   UnifiedWeekOverview,
+  UpdateDietTemplateInput,
+  UpdateExerciseInput,
+  UpdateFoodInput,
+  UpdateMuscleTargetsInput,
+  UpdateNutritionGoalsInput,
+  UpdateRecipeInput,
+  UpdateRoutineInput,
+  UpdateSettingsInput,
+  UpdateWeekDayIntegrationInput,
+  UpdateWorkoutPlanInput,
+  UpdateWorkoutSessionInput,
   WeekDayKey,
-  WorkoutPlan,
+  WorkoutPlanWithVolume,
   WorkoutSession,
 } from '@meu-espaco/shared';
 
-export type WorkoutPlanWithVolume = WorkoutPlan & { volume: PlanVolumeSummary };
+export type { WorkoutPlanWithVolume };
+
+export interface ExerciseQueryParams {
+  q?: string;
+  muscleId?: string;
+  performedOnly?: boolean;
+}
+
+export interface FoodQueryParams {
+  q?: string;
+  category?: string;
+  source?: FoodSource;
+  limit?: number;
+}
+
+export interface DeletedResponse {
+  deleted: string;
+}
 
 export async function api<T = unknown>(url: string, opts: RequestInit = {}): Promise<T> {
   const res = await fetch(url, {
@@ -44,7 +78,7 @@ export async function api<T = unknown>(url: string, opts: RequestInit = {}): Pro
 
 export const calendarApi = {
   getState: () => api<CalendarState>('/api/state'),
-  putState: (payload: Omit<CalendarState, 'updatedAt'>) =>
+  putState: (payload: PutStateInput) =>
     api<CalendarState>('/api/state?source=ui', {
       method: 'PUT',
       body: JSON.stringify(payload),
@@ -54,25 +88,25 @@ export const calendarApi = {
     if (!res.ok) throw new Error('Falha ao exportar resumo');
     return res.text();
   },
-  updateSettings: (patch: Partial<CalendarSettings>) =>
+  updateSettings: (patch: UpdateSettingsInput) =>
     api<CalendarSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
   duplicateRoutine: (id: string, name?: string) =>
     api<Routine>(`/api/routines/${id}/duplicate`, {
       method: 'POST',
       body: JSON.stringify(name ? { name } : {}),
     }),
-  updateRoutine: (id: string, patch: Partial<Routine>) =>
+  updateRoutine: (id: string, patch: UpdateRoutineInput) =>
     api<Routine>(`/api/routines/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
 };
 
 export const workoutsApi = {
   listMuscles: () => api<MuscleGroup[]>('/api/workouts/muscles'),
-  updateMuscleTargets: (items: Array<{ id: string; minSets: number; maxSets: number }>) =>
+  updateMuscleTargets: (items: UpdateMuscleTargetsInput) =>
     api<MuscleGroup[]>('/api/workouts/muscles/targets', {
       method: 'PUT',
       body: JSON.stringify(items),
     }),
-  listExercises: (params?: { q?: string; muscleId?: string; performedOnly?: boolean }) => {
+  listExercises: (params?: ExerciseQueryParams) => {
     const sp = new URLSearchParams();
     if (params?.q) sp.set('q', params.q);
     if (params?.muscleId) sp.set('muscleId', params.muscleId);
@@ -80,30 +114,22 @@ export const workoutsApi = {
     const qs = sp.toString();
     return api<Exercise[]>(`/api/workouts/exercises${qs ? `?${qs}` : ''}`);
   },
-  createExercise: (payload: Partial<Exercise> & { name: string; primaryMuscleId: string }) =>
+  createExercise: (payload: CreateExerciseInput) =>
     api<Exercise>('/api/workouts/exercises', { method: 'POST', body: JSON.stringify(payload) }),
-  updateExercise: (id: string, payload: Partial<Exercise>) =>
+  updateExercise: (id: string, payload: UpdateExerciseInput) =>
     api<Exercise>(`/api/workouts/exercises/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
   deleteExercise: (id: string) =>
-    api<{ deleted: string }>(`/api/workouts/exercises/${id}`, { method: 'DELETE' }),
+    api<DeletedResponse>(`/api/workouts/exercises/${id}`, { method: 'DELETE' }),
   listPlans: () => api<WorkoutPlanWithVolume[]>('/api/workouts/plans'),
-  createPlan: (payload: { name: string; subtitle?: string; active?: boolean }) =>
+  createPlan: (payload: CreateWorkoutPlanInput) =>
     api<WorkoutPlanWithVolume>('/api/workouts/plans', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  updatePlan: (
-    id: string,
-    payload: {
-      name?: string;
-      subtitle?: string;
-      active?: boolean;
-      weekSchedule?: Record<string, string | null>;
-    }
-  ) =>
+  updatePlan: (id: string, payload: UpdateWorkoutPlanInput) =>
     api<WorkoutPlanWithVolume>(`/api/workouts/plans/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
@@ -114,54 +140,23 @@ export const workoutsApi = {
       body: JSON.stringify(name ? { name } : {}),
     }),
   deletePlan: (id: string) =>
-    api<{ deleted: string }>(`/api/workouts/plans/${id}`, { method: 'DELETE' }),
-  createSession: (
-    planId: string,
-    payload: {
-      name: string;
-      subtitle?: string;
-      color?: string;
-      exercises?: Array<{
-        exerciseId: string;
-        sets?: number;
-        repRange?: string;
-        baseLoadKg?: number | null;
-        restSeconds?: number;
-        notes?: string;
-      }>;
-    }
-  ) =>
+    api<DeletedResponse>(`/api/workouts/plans/${id}`, { method: 'DELETE' }),
+  createSession: (planId: string, payload: CreateWorkoutSessionInput) =>
     api<WorkoutSession>(`/api/workouts/plans/${planId}/sessions`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  updateSession: (
-    sessionId: string,
-    payload: {
-      name?: string;
-      subtitle?: string;
-      color?: string;
-      exercises?: Array<{
-        id?: string;
-        exerciseId: string;
-        sets?: number;
-        repRange?: string;
-        baseLoadKg?: number | null;
-        restSeconds?: number;
-        notes?: string;
-      }>;
-    }
-  ) =>
+  updateSession: (sessionId: string, payload: UpdateWorkoutSessionInput) =>
     api<WorkoutSession>(`/api/workouts/sessions/${sessionId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
   deleteSession: (sessionId: string) =>
-    api<{ deleted: string }>(`/api/workouts/sessions/${sessionId}`, { method: 'DELETE' }),
+    api<DeletedResponse>(`/api/workouts/sessions/${sessionId}`, { method: 'DELETE' }),
 };
 
 export const dietApi = {
-  searchFoods: (params?: { q?: string; category?: string; source?: FoodSource; limit?: number }) => {
+  searchFoods: (params?: FoodQueryParams) => {
     const sp = new URLSearchParams();
     if (params?.q) sp.set('q', params.q);
     if (params?.category) sp.set('category', params.category);
@@ -171,96 +166,26 @@ export const dietApi = {
     return api<Food[]>(`/api/diet/foods${qs ? `?${qs}` : ''}`);
   },
   listFoodCategories: () => api<string[]>('/api/diet/foods/categories'),
-  createFood: (payload: {
-    name: string;
-    category?: string;
-    kcal: number;
-    proteinG: number;
-    carbsG: number;
-    fatG: number;
-    fiberG?: number;
-    sodiumMg?: number;
-    servingSizeG?: number;
-    servingLabel?: string;
-    notes?: string;
-  }) => api<Food>('/api/diet/foods', { method: 'POST', body: JSON.stringify(payload) }),
-  updateFood: (id: string, payload: Partial<Food>) =>
+  createFood: (payload: CreateFoodInput) =>
+    api<Food>('/api/diet/foods', { method: 'POST', body: JSON.stringify(payload) }),
+  updateFood: (id: string, payload: UpdateFoodInput) =>
     api<Food>(`/api/diet/foods/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteFood: (id: string) =>
-    api<{ deleted: string }>(`/api/diet/foods/${id}`, { method: 'DELETE' }),
+    api<DeletedResponse>(`/api/diet/foods/${id}`, { method: 'DELETE' }),
   listRecipes: () => api<Recipe[]>('/api/diet/recipes'),
-  createRecipe: (payload: {
-    name: string;
-    category?: string;
-    servings?: number;
-    notes?: string;
-    ingredients: Array<{ foodId: string; grams: number }>;
-  }) => api<Recipe>('/api/diet/recipes', { method: 'POST', body: JSON.stringify(payload) }),
-  updateRecipe: (
-    id: string,
-    payload: {
-      name?: string;
-      category?: string;
-      servings?: number;
-      notes?: string;
-      ingredients?: Array<{ foodId: string; grams: number }>;
-    }
-  ) => api<Recipe>(`/api/diet/recipes/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  createRecipe: (payload: CreateRecipeInput) =>
+    api<Recipe>('/api/diet/recipes', { method: 'POST', body: JSON.stringify(payload) }),
+  updateRecipe: (id: string, payload: UpdateRecipeInput) =>
+    api<Recipe>(`/api/diet/recipes/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteRecipe: (id: string) =>
-    api<{ deleted: string }>(`/api/diet/recipes/${id}`, { method: 'DELETE' }),
+    api<DeletedResponse>(`/api/diet/recipes/${id}`, { method: 'DELETE' }),
   getGoals: () => api<NutritionGoals>('/api/diet/goals'),
-  updateGoals: (patch: Partial<NutritionGoals>) =>
+  updateGoals: (patch: UpdateNutritionGoalsInput) =>
     api<NutritionGoals>('/api/diet/goals', { method: 'PUT', body: JSON.stringify(patch) }),
   listTemplates: () => api<DietTemplate[]>('/api/diet/templates'),
-  createTemplate: (payload: {
-    name: string;
-    subtitle?: string;
-    goalType?: DietTemplate['goalType'];
-    color?: string;
-    visible?: boolean;
-    notes?: string;
-    meals?: Array<{
-      id?: string;
-      name: string;
-      suggestedTime?: string | null;
-      notes?: string;
-      items?: Array<{
-        id?: string;
-        itemType: 'food' | 'recipe';
-        foodId?: string | null;
-        recipeId?: string | null;
-        grams?: number;
-        servings?: number | null;
-        notes?: string;
-      }>;
-    }>;
-  }) => api<DietTemplate>('/api/diet/templates', { method: 'POST', body: JSON.stringify(payload) }),
-  updateTemplate: (
-    id: string,
-    payload: {
-      name?: string;
-      subtitle?: string;
-      goalType?: DietTemplate['goalType'];
-      color?: string;
-      visible?: boolean;
-      notes?: string;
-      meals?: Array<{
-        id?: string;
-        name: string;
-        suggestedTime?: string | null;
-        notes?: string;
-        items?: Array<{
-          id?: string;
-          itemType: 'food' | 'recipe';
-          foodId?: string | null;
-          recipeId?: string | null;
-          grams?: number;
-          servings?: number | null;
-          notes?: string;
-        }>;
-      }>;
-    }
-  ) =>
+  createTemplate: (payload: CreateDietTemplateInput) =>
+    api<DietTemplate>('/api/diet/templates', { method: 'POST', body: JSON.stringify(payload) }),
+  updateTemplate: (id: string, payload: UpdateDietTemplateInput) =>
     api<DietTemplate>(`/api/diet/templates/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
@@ -271,20 +196,13 @@ export const dietApi = {
       body: JSON.stringify(name ? { name } : {}),
     }),
   deleteTemplate: (id: string) =>
-    api<{ deleted: string }>(`/api/diet/templates/${id}`, { method: 'DELETE' }),
+    api<DeletedResponse>(`/api/diet/templates/${id}`, { method: 'DELETE' }),
 };
 
 export const integrationApi = {
   getWeekOverview: () => api<UnifiedWeekOverview>('/api/integration/week'),
   getDay: (dayKey: WeekDayKey) => api<UnifiedDayView>(`/api/integration/day/${dayKey}`),
-  updateDay: (
-    dayKey: WeekDayKey,
-    patch: {
-      routineId?: string;
-      workoutSessionId?: string | null;
-      dietTemplateId?: string | null;
-    }
-  ) =>
+  updateDay: (dayKey: WeekDayKey, patch: UpdateWeekDayIntegrationInput) =>
     api<UnifiedDayView>(`/api/integration/day/${dayKey}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),

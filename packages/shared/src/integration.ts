@@ -16,6 +16,7 @@ export const UpdateWeekDayIntegrationSchema = z.object({
   workoutSessionId: z.string().nullable().optional(),
   dietTemplateId: z.string().nullable().optional(),
 });
+export type UpdateWeekDayIntegrationInput = z.infer<typeof UpdateWeekDayIntegrationSchema>;
 
 export const UnifiedDayViewSchema = z.object({
   dayKey: WeekDayKeySchema,

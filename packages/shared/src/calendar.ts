@@ -32,6 +32,7 @@ export const CalendarSettingsSchema = z.object({
 export type CalendarSettings = z.infer<typeof CalendarSettingsSchema>;
 
 export const UpdateSettingsSchema = CalendarSettingsSchema.partial();
+export type UpdateSettingsInput = z.infer<typeof UpdateSettingsSchema>;
 
 export const CategorySchema = z.object({
   id: z.string().min(1),
@@ -45,6 +46,7 @@ export const CreateCategorySchema = z.object({
   name: z.string().trim().min(1),
   color: z.string().trim().min(1).default('#1a73e8'),
 });
+export type CreateCategoryInput = z.input<typeof CreateCategorySchema>;
 
 export const RoutineBlockSchema = z.object({
   id: z.string().min(1),
@@ -66,6 +68,7 @@ export const CreateBlockSchema = z.object({
   notes: z.string().optional().default(''),
   optional: z.boolean().optional().default(false),
 });
+export type CreateBlockInput = z.input<typeof CreateBlockSchema>;
 
 export const UpdateBlockSchema = z.object({
   title: z.string().trim().min(1).optional(),
@@ -76,6 +79,7 @@ export const UpdateBlockSchema = z.object({
   optional: z.boolean().optional(),
   targetRoutineId: z.string().min(1).optional(),
 });
+export type UpdateBlockInput = z.input<typeof UpdateBlockSchema>;
 
 export const RoutineStatsSchema = z.object({
   totalMinutes: z.number(),
@@ -110,6 +114,7 @@ export const CreateRoutineSchema = z.object({
   defaultDietTemplateId: z.string().nullable().optional().default(null),
   blocks: z.array(CreateBlockSchema).optional().default([]),
 });
+export type CreateRoutineInput = z.input<typeof CreateRoutineSchema>;
 
 export const UpdateRoutineSchema = z.object({
   name: z.string().trim().min(1).optional(),
@@ -120,12 +125,14 @@ export const UpdateRoutineSchema = z.object({
   defaultDietTemplateId: z.string().nullable().optional(),
   blocks: z.array(CreateBlockSchema).optional(),
 });
+export type UpdateRoutineInput = z.input<typeof UpdateRoutineSchema>;
 
 export const DuplicateRoutineSchema = z.object({
   name: z.string().trim().min(1).optional(),
   subtitle: z.string().optional(),
   color: z.string().optional(),
 });
+export type DuplicateRoutineInput = z.input<typeof DuplicateRoutineSchema>;
 
 export const TaskBankItemSchema = z.object({
   id: z.string().min(1),
@@ -145,6 +152,7 @@ export const CreateTaskSchema = z.object({
   notes: z.string().optional().default(''),
   optional: z.boolean().optional().default(false),
 });
+export type CreateTaskInput = z.input<typeof CreateTaskSchema>;
 
 export const WeekPlanSchema = z.record(z.string(), z.string());
 export type WeekPlan = Record<string, string>;
@@ -179,3 +187,4 @@ export const PutStateSchema = z.object({
   taskBank: z.array(CreateTaskSchema).optional().default([]),
   weekPlan: WeekPlanSchema.optional().default({}),
 });
+export type PutStateInput = z.input<typeof PutStateSchema>;

@@ -2,18 +2,20 @@ import type { NutritionGoals } from '@meu-espaco/shared';
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 
+export interface SaveGoalsPayload {
+  bodyWeightKg: number;
+  targetKcal: number;
+  proteinPerKg: number;
+  carbsPerKg: number;
+  fatPerKg: number;
+  fiberG: number;
+}
+
 interface GoalsModalProps {
   open: boolean;
   goals: NutritionGoals | null;
   onClose: () => void;
-  onSave: (patch: {
-    bodyWeightKg: number;
-    targetKcal: number;
-    proteinPerKg: number;
-    carbsPerKg: number;
-    fatPerKg: number;
-    fiberG: number;
-  }) => Promise<void>;
+  onSave: (patch: SaveGoalsPayload) => Promise<void>;
 }
 
 export function GoalsModal({ open, goals, onClose, onSave }: GoalsModalProps) {

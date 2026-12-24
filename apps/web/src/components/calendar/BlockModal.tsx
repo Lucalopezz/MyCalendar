@@ -14,33 +14,37 @@ export interface BlockModalInitial {
   optional?: boolean;
 }
 
+export interface SaveBlockPayload {
+  blockId?: string;
+  origRoutineId: string;
+  targetRoutineId: string;
+  title: string;
+  start: string;
+  end: string;
+  categoryId: string;
+  notes: string;
+  optional: boolean;
+}
+
+export interface CopyBlockToAllPayload {
+  origRoutineId: string;
+  title: string;
+  start: string;
+  end: string;
+  categoryId: string;
+  notes: string;
+  optional: boolean;
+}
+
 interface BlockModalProps {
   open: boolean;
   initial: BlockModalInitial | null;
   routines: Routine[];
   categories: Category[];
   onClose: () => void;
-  onSave: (data: {
-    blockId?: string;
-    origRoutineId: string;
-    targetRoutineId: string;
-    title: string;
-    start: string;
-    end: string;
-    categoryId: string;
-    notes: string;
-    optional: boolean;
-  }) => void;
+  onSave: (data: SaveBlockPayload) => void;
   onDelete: (routineId: string, blockId: string) => void;
-  onCopyToAll: (data: {
-    origRoutineId: string;
-    title: string;
-    start: string;
-    end: string;
-    categoryId: string;
-    notes: string;
-    optional: boolean;
-  }) => void;
+  onCopyToAll: (data: CopyBlockToAllPayload) => void;
 }
 
 const PRESETS = [

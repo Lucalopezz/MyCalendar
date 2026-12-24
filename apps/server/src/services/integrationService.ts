@@ -2,6 +2,7 @@ import {
   WEEK_DAYS,
   type UnifiedDayView,
   type UnifiedWeekOverview,
+  type UpdateWeekDayIntegrationInput,
   type WeekDayKey,
 } from '@meu-espaco/shared';
 import { notFound } from '../http/errors.js';
@@ -109,14 +110,7 @@ export class IntegrationService {
     };
   }
 
-  updateWeekDay(
-    dayKey: WeekDayKey,
-    patch: {
-      routineId?: string;
-      workoutSessionId?: string | null;
-      dietTemplateId?: string | null;
-    }
-  ): UnifiedDayView {
+  updateWeekDay(dayKey: WeekDayKey, patch: UpdateWeekDayIntegrationInput): UnifiedDayView {
     if (patch.routineId) {
       this.calendarService.getRoutine(patch.routineId);
     }
