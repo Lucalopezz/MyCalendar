@@ -13,7 +13,7 @@ export interface DatabaseContext {
 
 function upgradeLegacyPlaceholderSeeds(db: Db, tacoDataPath: string): void {
   const alreadyUpgraded = db
-    .prepare("SELECT value FROM app_meta WHERE key = 'real_seeds_v2'")
+    .prepare("SELECT value FROM app_meta WHERE key = 'real_seeds_v3_tbca'")
     .get() as { value: string } | undefined;
   if (alreadyUpgraded) return;
 
@@ -24,14 +24,19 @@ function upgradeLegacyPlaceholderSeeds(db: Db, tacoDataPath: string): void {
     seedWorkouts(db, true);
   }
 
-  const hasFakeDiet = db
-    .prepare("SELECT 1 FROM diet_templates WHERE id IN ('dt_treino_cut', 'dt_descanso_cut') LIMIT 1")
+  const hasOldDiet = db
+    .prepare(
+      "SELECT 1 FROM diet_templates WHERE id IN ('dt_treino_cut', 'dt_descanso_cut', 'dt_cutting_1') LIMIT 1"
+    )
     .get();
-  if (hasFakeDiet) {
+  const hasTbcaOvo = db
+    .prepare("SELECT 1 FROM foods WHERE id = 'food_ovo_mexido_tbca' LIMIT 1")
+    .get();
+  if (hasOldDiet && !hasTbcaOvo) {
     seedDiet(db, tacoDataPath, true);
   }
 
-  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('real_seeds_v2', '1')").run();
+  db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('real_seeds_v3_tbca', '1')").run();
 }
 
 export function initDatabase(config: AppConfig): DatabaseContext {

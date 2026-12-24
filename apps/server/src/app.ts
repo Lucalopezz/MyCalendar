@@ -72,7 +72,7 @@ export function createApp(config: AppConfig): AppInstance {
     sendJson(res, 200, {
       ok: true,
       service: 'meu-espaco',
-      version: '2.0.0',
+      version: '1.0.0',
       port: config.port,
       time: new Date().toISOString(),
     });

@@ -1,6 +1,6 @@
 {
   "name": "meu-espaco",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Meu Espaço — Hub pessoal self-hosted de Rotinas (Calendário), Treinos e Dieta (Tabela TACO) para home lab.",
   "packageManager": "pnpm@10.0.0",

@@ -60,6 +60,7 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
+    // 1. Official TACO 4th Edition (NEPA/UNICAMP) — 597 Brazilian foods
     for (const item of tacoItems) {
       insFood.run(
         `taco_${item.tacoId}`,
@@ -75,102 +76,133 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
         item.sodiumMg,
         100,
         '100g',
-        'Tabela TACO 4ª Ed. (UNICAMP)'
+        'Fonte: Tabela TACO 4ª Ed. (NEPA/UNICAMP)'
       );
     }
 
-    // Custom foods used in your real diets & food conversion spreadsheet (not present in TACO)
+    // 2. Complementary daily foods not in TACO — verified against TBCA (USP/FCF) & official labels
     insFood.run(
-      'food_whey_conc',
-      'Whey Protein Concentrado (80%)',
-      'Suplementos',
+      'food_ovo_mexido_tbca',
+      'Ovo de galinha, inteiro, mexido (sem óleo)',
+      'Ovos e derivados',
       'custom',
       null,
-      400,
-      80,
-      10,
-      5,
+      146,
+      12.2,
+      2.3,
+      9.77,
       0,
-      180,
-      30,
-      '1 scoop (30g)',
-      'Base: 40g whey ≈ 100g frango (conforme planilha de conversão)'
+      140,
+      50,
+      '1 ovo (~50g)',
+      'Fonte: TBCA (USP/FCF) — Ovo de galinha mexido sem óleo e sem sal'
+    );
+    insFood.run(
+      'food_pao_forma_trad_tbca',
+      'Pão de forma tradicional (farinha de trigo refinada)',
+      'Cereais e derivados',
+      'custom',
+      null,
+      256,
+      10.1,
+      49.6,
+      2.49,
+      2.63,
+      450,
+      50,
+      '2 fatias (50g)',
+      'Fonte: TBCA (USP/FCF) — Registro BRC0003A'
     );
     insFood.run(
       'food_requeijao_light',
-      'Requeijão Cremoso Light',
+      'Requeijão cremoso light',
       'Leite e derivados',
       'custom',
       null,
-      185,
-      7.5,
-      4.5,
-      15,
+      180,
+      8.5,
+      3.5,
+      14.5,
       0,
       420,
       20,
       '1 colher (20g)',
-      'Valores médios por 100g'
+      'Fonte: TBCA (USP/FCF) — Registro BRC0040N (Requeijão light, Brasil)'
     );
     insFood.run(
       'food_tapioca_goma',
-      'Goma de Tapioca Hidratada',
+      'Goma de tapioca hidratada (sem manteiga)',
       'Cereais e derivados',
       'custom',
       null,
-      240,
+      289,
+      0.36,
+      71.9,
       0,
-      60,
-      0,
-      0,
-      5,
+      0.2,
+      1.31,
       50,
       '50g (equiv. 100g arroz)',
-      'Base: 50g tapioca ≈ 100g arroz cozido (conforme planilha de conversão)'
+      'Fonte: TBCA (USP/FCF) — Registro BRC0906B (Tapioca sem manteiga/recheio)'
     );
     insFood.run(
       'food_pasta_amendoim',
-      'Pasta de Amendoim Integral',
+      'Pasta de amendoim integral',
       'Gorduras boas',
       'custom',
       null,
-      588,
-      25,
-      20,
-      50,
-      8,
-      15,
+      615,
+      26.5,
+      21.6,
+      48.4,
+      6.5,
+      5,
       20,
       '1 porção (20g)',
-      'Base de conversão de gorduras da planilha'
+      'Fonte: TBCA (USP/FCF) — Registro BRC0290T (Pasta de amendoim integral)'
+    );
+    insFood.run(
+      'food_whey_conc',
+      'Whey Protein Concentrado 80% (Top Whey)',
+      'Suplementos',
+      'custom',
+      null,
+      407,
+      76.7,
+      10.0,
+      6.7,
+      0,
+      180,
+      30,
+      '1 dose (30g = 23g prot)',
+      'Fonte: Rótulo oficial Growth Supplements — Top Whey Concentrado 80% (sabores)'
     );
 
-    // Exact TACO IDs for your real diet ingredients
-    const OVO = 'taco_488'; // Ovo de galinha inteiro cozido (4 ovos = 200g)
-    const PAO_FORMA = 'taco_52'; // Pão de forma (2 fatias = 50g)
-    const MUCARELA = 'taco_463'; // Queijo mozarela
-    const REQUEIJAO_LIGHT = 'food_requeijao_light';
-    const TAPIOCA = 'food_tapioca_goma';
-    const ARROZ = 'taco_3'; // Arroz tipo 1 cozido
-    const FEIJAO = 'taco_561'; // Feijão carioca cozido
-    const FRANGO = 'taco_410'; // Frango peito sem pele grelhado
-    const IOGURTE = 'taco_449'; // Iogurte natural desnatado
-    const WHEY = 'food_whey_conc';
-    const AVEIA = 'taco_7'; // Aveia flocos crua
-    const MAMAO = 'taco_225'; // Mamão Formosa cru
-    const MACA = 'taco_222'; // Maçã Fuji com casca crua
-    const ABACAXI = 'taco_164'; // Abacaxi cru
-    const BANANA_NANICA = 'taco_179'; // Banana nanica crua
+    // Food IDs used in your 4 real diets (TACO UNICAMP + TBCA USP + Growth)
+    const OVO = 'food_ovo_mexido_tbca'; // TBCA USP (4 ovos = 200g)
+    const PAO_FORMA = 'food_pao_forma_trad_tbca'; // TBCA USP BRC0003A (2 fatias = 50g)
+    const MUCARELA = 'taco_463'; // TACO #463 — Queijo, mozarela
+    const REQUEIJAO_LIGHT = 'food_requeijao_light'; // TBCA USP BRC0040N
+    const TAPIOCA = 'food_tapioca_goma'; // TBCA USP BRC0906B
+    const ARROZ = 'taco_3'; // TACO #3 — Arroz, tipo 1, cozido
+    const FEIJAO = 'taco_561'; // TACO #561 — Feijão, carioca, cozido
+    const FRANGO = 'taco_410'; // TACO #410 — Frango, peito, sem pele, grelhado
+    const IOGURTE = 'taco_449'; // TACO #449 — Iogurte, natural, desnatado
+    const WHEY = 'food_whey_conc'; // Rótulo oficial Growth Supplements
+    const AVEIA = 'taco_7'; // TACO #7 — Aveia, flocos, crua
+    const MAMAO = 'taco_225'; // TACO #225 — Mamão, Formosa, cru
+    const MACA = 'taco_222'; // TACO #222 — Maçã, Fuji, com casca, crua
+    const ABACAXI = 'taco_164'; // TACO #164 — Abacaxi, cru
+    const BANANA_NANICA = 'taco_179'; // TACO #179 — Banana, nanica, crua
 
     const REAL_DIETS: DietTemplateSeed[] = [
-      // 1. Dieta Cutting 1 (Base)
       {
         id: 'dt_cutting_1',
         name: 'Dieta Cutting 1',
         subtitle: 'Protocolo base de cutting — 4 refeições',
         goalType: 'cutting',
         color: '#e67c00',
-        notes: 'Salada e vegetais à vontade na Ref 2 e Ref 4.',
+        notes: 'Salada e vegetais à vontade na Refeição 2 e Refeição 4.',
         meals: [
           {
             id: 'dm_c1_r1',
@@ -222,12 +254,10 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
           },
         ],
       },
-
-      // 2. Cutting 1 — Incremento 1 (+100g arroz Ref 2, +100g banana nanica Ref 3)
       {
         id: 'dt_cutting_inc1',
         name: 'Cutting 1 — Incremento 1',
-        subtitle: '+100g arroz na Ref 2 e +1 banana nanica (100g) na Ref 3',
+        subtitle: '+100g arroz na Refeição 2 e +1 banana nanica (100g) na Refeição 3',
         goalType: 'reverse',
         color: '#00897b',
         notes: 'Primeiro incremento calórico em cima da Dieta Cutting 1.',
@@ -283,15 +313,13 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
           },
         ],
       },
-
-      // 3. Redistribuição de Proteína
       {
         id: 'dt_redist_prot',
         name: 'Redistribuição de Proteína',
         subtitle: 'Mais carboidrato (tapioca + aveia + banana) e ajuste de proteína (120g frango / 30g whey)',
         goalType: 'reverse',
         color: '#1a73e8',
-        notes: 'Salada e vegetais à vontade na Ref 2 e Ref 4.',
+        notes: 'Salada e vegetais à vontade na Refeição 2 e Refeição 4.',
         meals: [
           {
             id: 'dm_rp_r1',
@@ -345,15 +373,13 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
           },
         ],
       },
-
-      // 4. Incremento 2 (em cima de Redistribuição de Proteína: +50g arroz Ref 2, +100g arroz Ref 4)
       {
         id: 'dt_inc2',
         name: 'Reverse — Incremento 2',
         subtitle: 'Sobre Redistribuição de Proteína: +50g arroz Ref 2 (250g) e +100g arroz Ref 4 (300g)',
         goalType: 'reverse',
         color: '#7c3aed',
-        notes: 'Salada e vegetais à vontade na Ref 2 e Ref 4.',
+        notes: 'Salada e vegetais à vontade na Refeição 2 e Refeição 4.',
         meals: [
           {
             id: 'dm_i2_r1',
@@ -440,7 +466,6 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
       });
     }
 
-    // Link current diet phase (Incremento 2) as default across calendar routines
     db.prepare(
       `UPDATE routines SET default_diet_template_id = 'dt_inc2' WHERE default_diet_template_id IS NULL`
     ).run();
