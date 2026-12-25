@@ -1,7 +1,9 @@
 import {
+  CreateDietProgressionSchema,
   CreateDietTemplateSchema,
   CreateFoodSchema,
   CreateRecipeSchema,
+  RestoreDietRevisionSchema,
   UpdateDietTemplateSchema,
   UpdateFoodSchema,
   UpdateNutritionGoalsSchema,
@@ -126,5 +128,25 @@ export class DietController {
     this.service.deleteTemplate(params.id);
     this.onWrite('diet', 'template-delete');
     sendJson(res, 200, { deleted: params.id });
+  };
+
+  createProgression = async ({ req, res, params }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, CreateDietProgressionSchema);
+    const updated = this.service.createProgression(params.id, body);
+    this.onWrite('diet', 'template-progression');
+    sendJson(res, 201, updated);
+  };
+
+  restoreRevision = async ({ req, res, params }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, RestoreDietRevisionSchema);
+    const updated = this.service.restoreRevision(params.id, params.revisionId, body);
+    this.onWrite('diet', 'template-restore-revision');
+    sendJson(res, 200, updated);
+  };
+
+  deleteRevision = ({ res, params }: RouteContext): void => {
+    const updated = this.service.deleteRevision(params.id, params.revisionId);
+    this.onWrite('diet', 'template-delete-revision');
+    sendJson(res, 200, updated);
   };
 }

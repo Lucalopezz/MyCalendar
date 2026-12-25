@@ -58,7 +58,7 @@ export function GoalsModal({ open, goals, onClose, onSave }: GoalsModalProps) {
       open={open}
       onOpenChange={(v) => !v && onClose()}
       title="Perfil Corporal & Metas Nutricionais"
-      subtitle="Usado para calcular g/kg corporal e comparar cada template de dieta."
+      subtitle="Peso corporal sincronizado com o Perfil (Mifflin-St Jeor) no topo da tela — usado em toda a aplicação."
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="grid grid-cols-2 gap-3">

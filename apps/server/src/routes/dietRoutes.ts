@@ -22,6 +22,9 @@ export function registerDietRoutes(router: Router, ctrl: DietController): void {
   router.get('/api/diet/templates', ctrl.listTemplates);
   router.post('/api/diet/templates', ctrl.createTemplate);
   router.post('/api/diet/templates/:id/duplicate', ctrl.duplicateTemplate);
+  router.post('/api/diet/templates/:id/progressions', ctrl.createProgression);
+  router.post('/api/diet/templates/:id/revisions/:revisionId/restore', ctrl.restoreRevision);
+  router.delete('/api/diet/templates/:id/revisions/:revisionId', ctrl.deleteRevision);
   router.get('/api/diet/templates/:id', ctrl.getTemplate);
   router.patch('/api/diet/templates/:id', ctrl.updateTemplate);
   router.put('/api/diet/templates/:id', ctrl.updateTemplate);

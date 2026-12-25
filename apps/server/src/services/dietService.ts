@@ -1,4 +1,5 @@
 import type {
+  CreateDietProgressionInput,
   CreateDietTemplateInput,
   CreateFoodInput,
   CreateRecipeInput,
@@ -7,15 +8,22 @@ import type {
   FoodSearchOptions,
   NutritionGoals,
   Recipe,
+  RestoreDietRevisionInput,
   UpdateDietTemplateInput,
   UpdateFoodInput,
   UpdateNutritionGoalsInput,
   UpdateRecipeInput,
   UpsertDietMealInput,
+  UpsertDietMealItemInput,
 } from '@meu-espaco/shared';
 import { badRequest, notFound } from '../http/errors.js';
 import { makeId, round2 } from '../http/utils.js';
-import type { DietRepository, RawDietTemplateRow } from '../repositories/dietRepo.js';
+import type {
+  DietRepository,
+  RawDietMealAlternativeRow,
+  RawDietMealItemRow,
+  RawDietTemplateRow,
+} from '../repositories/dietRepo.js';
 import { hydrateDietTemplate, hydrateRecipe } from '../utils/nutrition.js';
 
 export class DietService {
@@ -186,7 +194,7 @@ export class DietService {
     const id = makeId('dt');
     const recipesMap = new Map(this.listRecipes().map((r) => [r.id, r]));
 
-    const meals = this.normalizeMealsInput(id, input.meals ?? [], recipesMap);
+    const meals = this.normalizeMealsInput(id, input.meals ?? [], recipesMap, new Map());
 
     this.repo.saveTemplate(
       {
@@ -195,11 +203,14 @@ export class DietService {
         subtitle: (input.subtitle ?? '').trim(),
         goalType: input.goalType ?? 'custom',
         color: input.color || '#e67c00',
+        active: Boolean(input.active),
         visible: input.visible !== false,
         notes: (input.notes ?? '').trim(),
+        currentStageLabel: (input.currentStageLabel ?? '').trim(),
         createdAt: now,
         updatedAt: now,
         meals,
+        revisions: [],
       },
       false,
       true
@@ -214,8 +225,9 @@ export class DietService {
     const now = new Date().toISOString();
     const recipesMap = new Map(this.listRecipes().map((r) => [r.id, r]));
 
+    const existingAltsMap = new Map(existing.meals.map((m) => [m.id, m.alternatives]));
     const meals = patch.meals
-      ? this.normalizeMealsInput(id, patch.meals, recipesMap)
+      ? this.normalizeMealsInput(id, patch.meals, recipesMap, existingAltsMap)
       : existing.meals;
 
     this.repo.saveTemplate(
@@ -225,8 +237,13 @@ export class DietService {
         subtitle: patch.subtitle !== undefined ? patch.subtitle.trim() : existing.subtitle,
         goalType: patch.goalType ?? existing.goalType,
         color: patch.color ?? existing.color,
+        active: patch.active !== undefined ? patch.active : existing.active,
         visible: patch.visible !== undefined ? patch.visible : existing.visible,
         notes: patch.notes !== undefined ? patch.notes.trim() : existing.notes,
+        currentStageLabel:
+          patch.currentStageLabel !== undefined
+            ? patch.currentStageLabel.trim()
+            : existing.currentStageLabel,
         updatedAt: now,
         meals,
       },
@@ -235,6 +252,138 @@ export class DietService {
     );
 
     return this.getTemplate(id);
+  }
+
+  /**
+   * Registra uma nova etapa/aporte dentro da mesma dieta, preservando automaticamente
+   * o estado anterior na timeline (caso seja a primeira progressão registrada) e
+   * salvando a nova fase com snapshot completo e rótulo cronológico.
+   */
+  createProgression(id: string, input: CreateDietProgressionInput): DietTemplate {
+    const existingRaw = this.repo.getRawTemplateById(id);
+    if (!existingRaw) throw notFound('Template de dieta não encontrado.');
+
+    const beforeHydrated = this.getTemplate(id);
+    let nextVersion =
+      existingRaw.revisions.reduce((max, r) => Math.max(max, r.versionNumber), 0) + 1;
+
+    // Na primeira progressão da dieta, guarda automaticamente o estado anterior como Etapa 1.
+    if (existingRaw.revisions.length === 0) {
+      const baselineLabel =
+        input.initialBaselineLabel?.trim() ||
+        existingRaw.currentStageLabel.trim() ||
+        'Fase inicial (base)';
+      this.repo.addRevision({
+        id: makeId('drev'),
+        templateId: id,
+        versionNumber: 1,
+        label: baselineLabel,
+        notes: 'Snapshot automático salvo antes da primeira progressão.',
+        snapshotJson: JSON.stringify({ meals: beforeHydrated.meals }),
+        totalsKcal: beforeHydrated.totals.kcal,
+        totalsProteinG: beforeHydrated.totals.proteinG,
+        totalsCarbsG: beforeHydrated.totals.carbsG,
+        totalsFatG: beforeHydrated.totals.fatG,
+        totalsFiberG: beforeHydrated.totals.fiberG,
+        createdAt: existingRaw.updatedAt || new Date().toISOString(),
+      });
+      nextVersion = 2;
+    }
+
+    const now = new Date().toISOString();
+    const recipesMap = new Map(this.listRecipes().map((r) => [r.id, r]));
+    const existingAltsMap = new Map(existingRaw.meals.map((m) => [m.id, m.alternatives]));
+    const nextMeals = input.meals
+      ? this.normalizeMealsInput(id, input.meals, recipesMap, existingAltsMap)
+      : existingRaw.meals;
+
+    this.repo.saveTemplate(
+      {
+        ...existingRaw,
+        currentStageLabel: input.label.trim(),
+        updatedAt: now,
+        meals: nextMeals,
+      },
+      true,
+      Boolean(input.meals)
+    );
+
+    const afterHydrated = this.getTemplate(id);
+    this.repo.addRevision({
+      id: makeId('drev'),
+      templateId: id,
+      versionNumber: nextVersion,
+      label: input.label.trim(),
+      notes: (input.notes ?? '').trim(),
+      snapshotJson: JSON.stringify({ meals: afterHydrated.meals }),
+      totalsKcal: afterHydrated.totals.kcal,
+      totalsProteinG: afterHydrated.totals.proteinG,
+      totalsCarbsG: afterHydrated.totals.carbsG,
+      totalsFatG: afterHydrated.totals.fatG,
+      totalsFiberG: afterHydrated.totals.fiberG,
+      createdAt: now,
+    });
+
+    return this.getTemplate(id);
+  }
+
+  /**
+   * Restaura as refeições de uma etapa anterior da timeline para o estado atual da
+   * dieta, registrando a restauração como uma nova entrada cronológica sem apagar o histórico.
+   */
+  restoreRevision(
+    templateId: string,
+    revisionId: string,
+    input?: RestoreDietRevisionInput
+  ): DietTemplate {
+    const current = this.getTemplate(templateId);
+    const targetRev = current.revisions.find((r) => r.id === revisionId);
+    if (!targetRev) throw notFound('Etapa da timeline não encontrada.');
+
+    const restoredMealsInput: UpsertDietMealInput[] = targetRev.meals.map((m, mIdx) => ({
+      name: m.name,
+      suggestedTime: m.suggestedTime,
+      notes: m.notes,
+      sortOrder: mIdx,
+      items: m.items.map((i, iIdx) => ({
+        itemType: i.itemType,
+        foodId: i.foodId,
+        recipeId: i.recipeId,
+        grams: i.grams,
+        servings: i.servings,
+        notes: i.notes,
+        sortOrder: iIdx,
+      })),
+      alternatives: (m.alternatives ?? []).map((alt, aIdx) => ({
+        name: alt.name,
+        notes: alt.notes,
+        sortOrder: aIdx,
+        items: alt.items.map((ai, aiIdx) => ({
+          itemType: ai.itemType,
+          foodId: ai.foodId,
+          recipeId: ai.recipeId,
+          grams: ai.grams,
+          servings: ai.servings,
+          notes: ai.notes,
+          sortOrder: aiIdx,
+        })),
+      })),
+    }));
+
+    return this.createProgression(templateId, {
+      label: input?.label?.trim() || `Restaurado: ${targetRev.label}`,
+      notes: input?.notes?.trim() || `Restaurado a partir da etapa #${targetRev.versionNumber}.`,
+      meals: restoredMealsInput,
+    });
+  }
+
+  deleteRevision(templateId: string, revisionId: string): DietTemplate {
+    if (!this.repo.getRawTemplateById(templateId)) {
+      throw notFound('Template de dieta não encontrado.');
+    }
+    const ok = this.repo.deleteRevision(templateId, revisionId);
+    if (!ok) throw notFound('Etapa da timeline não encontrada.');
+    return this.getTemplate(templateId);
   }
 
   duplicateTemplate(id: string, name?: string): DietTemplate {
@@ -248,9 +397,12 @@ export class DietService {
         ...orig,
         id: newId,
         name: name?.trim() || `${orig.name} (Cópia)`,
+        active: false,
         visible: true,
+        currentStageLabel: '',
         createdAt: now,
         updatedAt: now,
+        revisions: [],
         meals: orig.meals.map((m, mIdx) => {
           const newMealId = makeId('dm');
           return {
@@ -263,6 +415,20 @@ export class DietService {
               id: makeId('dmi'),
               sortOrder: iIdx,
             })),
+            alternatives: (m.alternatives ?? []).map((alt, aIdx) => {
+              const newAltId = makeId('dma');
+              return {
+                ...alt,
+                id: newAltId,
+                mealId: newMealId,
+                sortOrder: aIdx,
+                items: alt.items.map((ai, aiIdx) => ({
+                  ...ai,
+                  id: makeId('dmai'),
+                  sortOrder: aiIdx,
+                })),
+              };
+            }),
           };
         }),
       },
@@ -279,45 +445,81 @@ export class DietService {
   }
 
   /**
-   * Normaliza e valida as refeições e itens recebidos na criação/edição de um
-   * template de dieta, gerando IDs faltantes e convertendo porções de receita
-   * em gramas estimados quando `grams` não é informado.
+   * Normaliza e valida uma lista de itens (alimentos ou receitas) para uso tanto
+   * na refeição principal quanto em suas opções equivalentes/substitutivas.
+   */
+  private normalizeMealItems(
+    rawItems: UpsertDietMealItemInput[],
+    recipesMap: Map<string, Recipe>,
+    idPrefix: string
+  ): RawDietMealItemRow[] {
+    return rawItems.map((i, iIdx) => {
+      if (i.itemType === 'food' && !i.foodId) {
+        throw badRequest('Item de refeição do tipo alimento precisa informar foodId.');
+      }
+      if (i.itemType === 'recipe' && !i.recipeId) {
+        throw badRequest('Item de refeição do tipo receita precisa informar recipeId.');
+      }
+      let grams = i.grams ?? 100;
+      if (i.itemType === 'recipe' && i.recipeId && i.servings && !i.grams) {
+        const rec = recipesMap.get(i.recipeId);
+        grams = rec ? Math.max(1, round2((rec.totalGrams / rec.servings) * i.servings)) : 100;
+      }
+      return {
+        id: i.id || makeId(idPrefix),
+        itemType: i.itemType,
+        foodId: i.itemType === 'food' ? (i.foodId ?? null) : null,
+        recipeId: i.itemType === 'recipe' ? (i.recipeId ?? null) : null,
+        grams,
+        servings: i.itemType === 'recipe' ? (i.servings ?? 1) : null,
+        notes: (i.notes ?? '').trim(),
+        sortOrder: i.sortOrder ?? iIdx,
+      };
+    });
+  }
+
+  /**
+   * Normaliza e valida as refeições, itens principais e opções equivalentes recebidas
+   * na criação/edição de um template de dieta, preservando alternativas existentes
+   * quando o payload de uma refeição omite o campo `alternatives`.
    */
   private normalizeMealsInput(
     templateId: string,
     meals: UpsertDietMealInput[],
-    recipesMap: Map<string, Recipe>
+    recipesMap: Map<string, Recipe>,
+    existingAlternativesByMeal: Map<string, RawDietMealAlternativeRow[]>
   ): RawDietTemplateRow['meals'] {
-    return meals.map((m, mIdx) => ({
-      id: m.id || makeId('dm'),
-      templateId,
-      name: m.name.trim(),
-      suggestedTime: m.suggestedTime ?? null,
-      notes: (m.notes ?? '').trim(),
-      sortOrder: m.sortOrder ?? mIdx,
-      items: (m.items ?? []).map((i, iIdx) => {
-        if (i.itemType === 'food' && !i.foodId) {
-          throw badRequest('Item de refeição do tipo alimento precisa informar foodId.');
-        }
-        if (i.itemType === 'recipe' && !i.recipeId) {
-          throw badRequest('Item de refeição do tipo receita precisa informar recipeId.');
-        }
-        let grams = i.grams ?? 100;
-        if (i.itemType === 'recipe' && i.recipeId && i.servings && !i.grams) {
-          const rec = recipesMap.get(i.recipeId);
-          grams = rec ? Math.max(1, round2((rec.totalGrams / rec.servings) * i.servings)) : 100;
-        }
-        return {
-          id: i.id || makeId('dmi'),
-          itemType: i.itemType,
-          foodId: i.itemType === 'food' ? (i.foodId ?? null) : null,
-          recipeId: i.itemType === 'recipe' ? (i.recipeId ?? null) : null,
-          grams,
-          servings: i.itemType === 'recipe' ? (i.servings ?? 1) : null,
-          notes: (i.notes ?? '').trim(),
-          sortOrder: i.sortOrder ?? iIdx,
-        };
-      }),
-    }));
+    return meals.map((m, mIdx) => {
+      const mealId = m.id || makeId('dm');
+      const alternatives: RawDietMealAlternativeRow[] =
+        m.alternatives !== undefined
+          ? m.alternatives.map((alt, aIdx) => {
+              const altId = alt.id || makeId('dma');
+              return {
+                id: altId,
+                mealId,
+                name: alt.name.trim(),
+                notes: (alt.notes ?? '').trim(),
+                sortOrder: alt.sortOrder ?? aIdx,
+                items: this.normalizeMealItems(alt.items ?? [], recipesMap, 'dmai'),
+              };
+            })
+          : (existingAlternativesByMeal.get(mealId) ?? []).map((alt, aIdx) => ({
+              ...alt,
+              mealId,
+              sortOrder: aIdx,
+            }));
+
+      return {
+        id: mealId,
+        templateId,
+        name: m.name.trim(),
+        suggestedTime: m.suggestedTime ?? null,
+        notes: (m.notes ?? '').trim(),
+        sortOrder: m.sortOrder ?? mIdx,
+        items: this.normalizeMealItems(m.items ?? [], recipesMap, 'dmi'),
+        alternatives,
+      };
+    });
   }
 }
