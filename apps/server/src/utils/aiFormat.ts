@@ -52,24 +52,32 @@ export function formatAiManifestMarkdown(manifest: AiManifest): string {
 }
 
 /**
- * Formata o snapshot de treinos (planos, sessões, séries, volume semanal direto
- * e fracionado, e catálogo opcional) em Markdown enxuto e pronto para IAs.
+ * Formata o snapshot de treinos (planos, camadas de volume, sessões, séries,
+ * volume semanal direto e fracionado, e catálogo opcional) em Markdown enxuto.
  */
 export function formatAiWorkoutsMarkdown(snapshot: AiWorkoutsSnapshot): string {
   const lines: string[] = [
     '# Treinos — Meu Espaço',
     `Atualizado em: ${snapshot.generatedAt}`,
-    `Plano ativo: ${snapshot.activePlanName ?? 'Nenhum'} | Planos cadastrados: ${snapshot.plansCount} | Catálogo: ${snapshot.catalogSummary.totalExercises} exercícios (${snapshot.catalogSummary.performedInHistory} do histórico Hevy)`,
+    `Plano vigente: ${snapshot.activePlanName ?? 'Nenhum'} | Planos cadastrados: ${snapshot.plansCount} | Catálogo: ${snapshot.catalogSummary.totalExercises} exercícios (${snapshot.catalogSummary.performedInHistory} do histórico Hevy)`,
     '',
   ];
 
   for (const plan of snapshot.plans) {
     lines.push(
-      `## ${plan.name}${plan.active ? ' [ATIVO]' : ''}${plan.subtitle ? ` — ${plan.subtitle}` : ''}`
+      `## ${plan.name}${plan.active ? ' [VIGENTE]' : ''}${plan.subtitle ? ` — ${plan.subtitle}` : ''}`
     );
+    const layerLabel = plan.activeLayerName ?? 'Camada 1 (Base)';
     lines.push(
-      `Frequência: ${plan.sessionsPerWeek} sessões/semana | Total séries diretas: ${plan.totalDirectSetsPerWeek}/semana`
+      `Camada ativa: ${layerLabel} | Frequência: ${plan.sessionsPerWeek} sessões/semana | Total séries diretas: ${plan.totalDirectSetsPerWeek}/semana`
     );
+
+    if (plan.volumeLayers.length > 0) {
+      const layerList = plan.volumeLayers
+        .map((l) => `${l.name}${l.active ? ' [ativa]' : ''}`)
+        .join(' → ');
+      lines.push(`Camadas de volume configuradas: Camada 1 (Base) → ${layerList}`);
+    }
 
     const schedEntries = Object.entries(plan.weekSchedule)
       .filter(([, name]) => Boolean(name))
@@ -124,22 +132,49 @@ export function formatAiWorkoutsMarkdown(snapshot: AiWorkoutsSnapshot): string {
 }
 
 /**
- * Formata o snapshot de dieta (metas corporais, templates com refeições, itens,
- * macros diários e g/kg, além de receitas compostas) em Markdown legível para IAs.
+ * Formata o snapshot de dieta (metas corporais, dieta vigente, templates com
+ * refeições, opções equivalentes/substitutivas e timeline de progressões) em Markdown.
  */
 export function formatAiDietMarkdown(snapshot: AiDietSnapshot): string {
   const g = snapshot.goals;
+  const p = snapshot.profile;
+  const wt = snapshot.weightTracking;
   const lines: string[] = [
     '# Dieta & Nutrição — Meu Espaço',
     `Atualizado em: ${snapshot.generatedAt}`,
-    `Perfil & Metas: ${g.bodyWeightKg} kg | Meta ${g.targetKcal} kcal | Prot ${g.targetProteinG}g (${g.proteinPerKg} g/kg) | Carb ${g.targetCarbsG}g (${g.carbsPerKg} g/kg) | Gord ${g.targetFatG}g (${g.fatPerKg} g/kg) | Fibras ${g.fiberG}g`,
+    `Dieta vigente: ${snapshot.activeDietName ?? 'Nenhuma'} | Templates cadastrados: ${snapshot.templatesCount}`,
+    ...(p
+      ? [
+          `Perfil (Mifflin-St Jeor): ${p.sex === 'male' ? 'Masculino' : 'Feminino'}, ${p.age} anos, ${p.heightCm} cm, ${p.bodyWeightKg} kg | Fator atividade: ${p.activityFactor} (${p.weeklyWorkouts} treinos/sem, ${p.weeklyCardioSessions} cardios/sem, ~${p.dailySteps} passos/dia) | TMB: ${p.bmrKcal} kcal | GET (TDEE): ${p.tdeeKcal} kcal | Objetivo: ${p.goalMode} (${p.suggestedGoalKcal} kcal)`,
+        ]
+      : []),
+    ...(wt && wt.latestWeightKg !== null
+      ? [
+          `Evolução de peso: último ${wt.latestWeightKg} kg (${wt.latestDate}) | média 7d: ${wt.rollingAvg7d ?? '—'} kg | variação semanal: ${wt.weeklyDeltaKg !== null ? `${wt.weeklyDeltaKg > 0 ? '+' : ''}${wt.weeklyDeltaKg} kg` : '—'} | faixa: ${wt.minWeightKg}–${wt.maxWeightKg} kg`,
+        ]
+      : []),
+    `Metas da Dieta: ${g.bodyWeightKg} kg | Meta ${g.targetKcal} kcal | Prot ${g.targetProteinG}g (${g.proteinPerKg} g/kg) | Carb ${g.targetCarbsG}g (${g.carbsPerKg} g/kg) | Gord ${g.targetFatG}g (${g.fatPerKg} g/kg) | Fibras ${g.fiberG}g`,
     '',
   ];
 
+  if (wt && wt.recentLogs.length > 0) {
+    lines.push('## Histórico recente de peso');
+    for (const log of wt.recentLogs) {
+      const weightTxt = log.weightKg !== null ? `${log.weightKg} kg` : 'sem pesagem';
+      const fastingTxt = log.weightKg !== null ? (log.fasting ? ' (jejum)' : ' (sem jejum)') : '';
+      const notesTxt = log.notes ? ` — ${log.notes}` : '';
+      lines.push(`- ${log.logDate}: ${weightTxt}${fastingTxt}${notesTxt}`);
+    }
+    lines.push('');
+  }
+
   for (const tpl of snapshot.templates) {
-    lines.push(`## ${tpl.name}${tpl.subtitle ? ` — ${tpl.subtitle}` : ''}`);
+    const stage = tpl.currentStageLabel ? ` · Etapa atual: ${tpl.currentStageLabel}` : '';
     lines.push(
-      `Objetivo: ${tpl.goalType} | Total: **${tpl.totals.kcal} kcal** (${tpl.perKg.kcal} kcal/kg) · Prot ${tpl.totals.proteinG}g (${tpl.perKg.proteinG} g/kg) · Carb ${tpl.totals.carbsG}g (${tpl.perKg.carbsG} g/kg) · Gord ${tpl.totals.fatG}g (${tpl.perKg.fatG} g/kg) · Fibra ${tpl.totals.fiberG}g`
+      `## ${tpl.name}${tpl.active ? ' [VIGENTE]' : ''}${tpl.subtitle ? ` — ${tpl.subtitle}` : ''}`
+    );
+    lines.push(
+      `Objetivo: ${tpl.goalType}${stage} | Total: **${tpl.totals.kcal} kcal** (${tpl.perKg.kcal} kcal/kg) · Prot ${tpl.totals.proteinG}g (${tpl.perKg.proteinG} g/kg) · Carb ${tpl.totals.carbsG}g (${tpl.perKg.carbsG} g/kg) · Gord ${tpl.totals.fatG}g (${tpl.perKg.fatG} g/kg) · Fibra ${tpl.totals.fiberG}g`
     );
     if (tpl.notes) lines.push(`Obs.: ${tpl.notes}`);
     lines.push('');
@@ -156,6 +191,33 @@ export function formatAiDietMarkdown(snapshot: AiDietSnapshot): string {
             : `${item.grams}g`;
         lines.push(
           `- ${qty} ${item.name} — ${item.kcal} kcal (P ${item.proteinG}g · C ${item.carbsG}g · G ${item.fatG}g)`
+        );
+      }
+
+      for (const alt of meal.alternatives) {
+        lines.push(
+          `  - **Opção equivalente — ${alt.name}** (substitui a refeição acima; não soma no total): ${alt.totals.kcal} kcal (P ${alt.totals.proteinG}g · C ${alt.totals.carbsG}g · G ${alt.totals.fatG}g)`
+        );
+        for (const item of alt.items) {
+          const qty =
+            item.itemType === 'recipe' && item.servings
+              ? `${item.servings} porção(ões) (${item.grams}g)`
+              : `${item.grams}g`;
+          lines.push(
+            `    - ${qty} ${item.name} — ${item.kcal} kcal (P ${item.proteinG}g · C ${item.carbsG}g · G ${item.fatG}g)`
+          );
+        }
+      }
+      lines.push('');
+    }
+
+    if (tpl.revisionsTimeline.length > 0) {
+      lines.push('### Histórico / Timeline de progressões desta dieta');
+      for (const rev of tpl.revisionsTimeline) {
+        const dateLabel = rev.createdAt.slice(0, 10);
+        const notes = rev.notes ? ` — ${rev.notes}` : '';
+        lines.push(
+          `- Etapa #${rev.versionNumber} (${dateLabel}) **${rev.label}**: ${rev.kcal} kcal (P ${rev.proteinG}g · C ${rev.carbsG}g · G ${rev.fatG}g)${notes}`
         );
       }
       lines.push('');

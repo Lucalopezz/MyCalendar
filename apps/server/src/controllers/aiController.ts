@@ -31,7 +31,7 @@ export class AiController {
   getFullContext = (ctx: RouteContext): void => {
     this.assertAuthorized(ctx);
     const opts = {
-      activeOnly: ctx.url.searchParams.get('activeOnly') === 'true',
+      activeOnly: this.wantsActiveOnly(ctx),
       includeCatalog: ctx.url.searchParams.get('includeCatalog') === 'true',
     };
     const snapshot = this.service.getFullContext(opts);
@@ -50,7 +50,7 @@ export class AiController {
   getWorkouts = (ctx: RouteContext): void => {
     this.assertAuthorized(ctx);
     const opts = {
-      activeOnly: ctx.url.searchParams.get('activeOnly') === 'true',
+      activeOnly: this.wantsActiveOnly(ctx),
       includeCatalog: ctx.url.searchParams.get('includeCatalog') === 'true',
     };
     const snapshot = this.service.getWorkoutsSnapshot(opts);
@@ -63,7 +63,9 @@ export class AiController {
 
   getDiet = (ctx: RouteContext): void => {
     this.assertAuthorized(ctx);
-    const snapshot = this.service.getDietSnapshot();
+    const snapshot = this.service.getDietSnapshot({
+      activeOnly: this.wantsActiveOnly(ctx),
+    });
     if (this.wantsMarkdown(ctx)) {
       sendText(ctx.res, 200, formatAiDietMarkdown(snapshot), 'text/markdown; charset=utf-8');
       return;
@@ -98,6 +100,18 @@ export class AiController {
         'Token inválido ou ausente. Informe Authorization: Bearer <AI_READ_TOKEN> ou ?token=<AI_READ_TOKEN>.'
       );
     }
+  }
+
+  /**
+   * Indica se a requisição solicitou filtragem apenas para o treino e/ou dieta vigentes
+   * (aceita `?activeOnly=true`, `?currentOnly=true` ou `?vigente=true`).
+   */
+  private wantsActiveOnly(ctx: RouteContext): boolean {
+    return (
+      ctx.url.searchParams.get('activeOnly') === 'true' ||
+      ctx.url.searchParams.get('currentOnly') === 'true' ||
+      ctx.url.searchParams.get('vigente') === 'true'
+    );
   }
 
   /**

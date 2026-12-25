@@ -1,6 +1,8 @@
 import {
   WEEK_DAYS,
   type AiCalendarSnapshot,
+  type AiContextQueryOptions,
+  type AiDietQueryOptions,
   type AiDietSnapshot,
   type AiFullContextSnapshot,
   type AiManifest,
@@ -10,9 +12,11 @@ import {
 } from '@meu-espaco/shared';
 import { computeRoutineStats } from '../utils/calendar.js';
 import { formatDuration, parseTimeToMinutes } from '../utils/time.js';
+import { applyVolumeLayersToPlan } from '../utils/workoutVolume.js';
 import type { CalendarService } from './calendarService.js';
 import type { DietService } from './dietService.js';
 import type { IntegrationService } from './integrationService.js';
+import type { ProfileService } from './profileService.js';
 import type { WorkoutsService } from './workoutsService.js';
 
 export class AiService {
@@ -20,7 +24,8 @@ export class AiService {
     private readonly calendarService: CalendarService,
     private readonly workoutsService: WorkoutsService,
     private readonly dietService: DietService,
-    private readonly integrationService: IntegrationService
+    private readonly integrationService: IntegrationService,
+    private readonly profileService: ProfileService
   ) {}
 
   /**
@@ -31,14 +36,15 @@ export class AiService {
     const cleanBase = baseUrl.replace(/\/$/, '');
     return {
       service: 'Meu Espaço',
-      version: '1.0.0',
+      version: '1.1.0',
       mode: 'read-only',
       generatedAt: new Date().toISOString(),
       tokenProtected,
       usageNotes: [
         'Todos os endpoints /api/ai/* são estritamente somente leitura (GET).',
         'Adicione ?format=markdown ou use o sufixo .md em qualquer rota para obter resposta em Markdown enxuto.',
-        'Em /api/ai/workouts, use ?activeOnly=true para focar apenas no plano ativo ou ?includeCatalog=true para incluir o catálogo completo de exercícios.',
+        'Use ?activeOnly=true (ou ?currentOnly=true) em /api/ai/context, /api/ai/workouts e /api/ai/diet para retornar apenas o treino vigente e a dieta vigente.',
+        'Em /api/ai/workouts e /api/ai/context, use ?includeCatalog=true para incluir o catálogo completo de exercícios.',
         ...(tokenProtected
           ? ['Autenticação ativa: envie Authorization: Bearer <AI_READ_TOKEN> ou ?token=<AI_READ_TOKEN>.']
           : ['Acesso aberto na rede atual (defina AI_READ_TOKEN no .env se expor publicamente na internet).']),
@@ -46,19 +52,25 @@ export class AiService {
       endpoints: [
         {
           name: 'Contexto completo',
-          description: 'Visão unificada de Calendário + Semana + Treinos + Dieta.',
+          description: 'Visão unificada de Calendário + Semana + Treinos + Dieta (aceita ?activeOnly=true).',
           jsonUrl: `${cleanBase}/api/ai/context`,
           markdownUrl: `${cleanBase}/api/ai/context.md`,
         },
         {
+          name: 'Contexto vigente (treino e dieta atuais)',
+          description: 'Atalho filtrado apenas para o plano de treino vigente e a dieta vigente.',
+          jsonUrl: `${cleanBase}/api/ai/context?activeOnly=true`,
+          markdownUrl: `${cleanBase}/api/ai/context.md?activeOnly=true`,
+        },
+        {
           name: 'Treinos e volume semanal',
-          description: 'Planos/splits, sessões, séries, reps, volume direto/fracionado e catálogo opcional.',
+          description: 'Planos/splits, camadas de volume, sessões, séries, reps e volume direto/fracionado.',
           jsonUrl: `${cleanBase}/api/ai/workouts`,
           markdownUrl: `${cleanBase}/api/ai/workouts.md`,
         },
         {
           name: 'Dieta e nutrição',
-          description: 'Metas corporais (g/kg), templates de dieta, refeições, macros e receitas.',
+          description: 'Metas corporais (g/kg), dieta vigente, refeições, opções equivalentes e timeline de progressões.',
           jsonUrl: `${cleanBase}/api/ai/diet`,
           markdownUrl: `${cleanBase}/api/ai/diet.md`,
         },
@@ -74,7 +86,7 @@ export class AiService {
 
   /**
    * Consolida o snapshot limpo de treinos com nomes de grupamentos resolvidos,
-   * sessões, agenda semanal, volume direto/fracionado e catálogo opcional.
+   * camada de volume ativa aplicada, agenda semanal e catálogo opcional.
    */
   getWorkoutsSnapshot(opts: AiWorkoutsQueryOptions = {}): AiWorkoutsSnapshot {
     const muscles = this.workoutsService.listMuscleGroups();
@@ -86,7 +98,8 @@ export class AiService {
     const selectedPlans = opts.activeOnly ? allPlans.filter((p) => p.active) : allPlans;
 
     const plans = selectedPlans.map((plan) => {
-      const sessionNameMap = new Map(plan.sessions.map((s) => [s.id, s.name]));
+      const effectivePlan = applyVolumeLayersToPlan(plan, plan.activeLayerId);
+      const sessionNameMap = new Map(effectivePlan.sessions.map((s) => [s.id, s.name]));
       const weekSchedule = {} as Record<WeekDayKey, string | null>;
       const daysBySession = new Map<string, string[]>();
 
@@ -100,7 +113,7 @@ export class AiService {
         }
       }
 
-      const sessions = plan.sessions.map((session) => ({
+      const sessions = effectivePlan.sessions.map((session) => ({
         name: session.name,
         subtitle: session.subtitle,
         totalSets: session.exercises.reduce((sum, e) => sum + e.sets, 0),
@@ -135,10 +148,20 @@ export class AiService {
         statusTotal: m.statusTotal,
       }));
 
+      const volumeLayers = plan.layers.map((layer) => ({
+        name: layer.name,
+        description: layer.description,
+        active: plan.activeLayerId === layer.id,
+        extraExercisesCount: layer.items.filter((i) => i.action === 'add_exercise').length,
+        setsAdjustmentsCount: layer.items.filter((i) => i.action === 'add_sets').length,
+      }));
+
       return {
         name: plan.name,
         subtitle: plan.subtitle,
         active: plan.active,
+        activeLayerName: plan.activeLayerName,
+        volumeLayers,
         sessionsPerWeek: plan.volume.sessionsPerWeek,
         totalDirectSetsPerWeek: plan.volume.totalDirectSets,
         weekSchedule,
@@ -178,15 +201,57 @@ export class AiService {
 
   /**
    * Consolida o snapshot limpo de nutrição com metas corporais, templates de dieta
-   * (refeições, itens e totais) e receitas compostas.
+   * (suportando filtro `activeOnly` para a dieta vigente), refeições equivalentes,
+   * timeline de progressões e receitas compostas.
    */
-  getDietSnapshot(): AiDietSnapshot {
+  getDietSnapshot(opts: AiDietQueryOptions = {}): AiDietSnapshot {
     const goals = this.dietService.getGoals();
-    const templates = this.dietService.listTemplates();
+    const allTemplates = this.dietService.listTemplates();
+    const activeDiet = allTemplates.find((t) => t.active) ?? null;
+    const selectedTemplates = opts.activeOnly
+      ? allTemplates.filter((t) => t.active)
+      : allTemplates;
     const recipes = this.dietService.listRecipes();
+    const profile = this.profileService.getProfile();
+    const weightHistory = this.profileService.getWeightHistory();
 
     return {
       generatedAt: new Date().toISOString(),
+      activeDietName: activeDiet?.name ?? null,
+      templatesCount: allTemplates.length,
+      profile: {
+        name: profile.name,
+        sex: profile.sex,
+        age: profile.age,
+        heightCm: profile.heightCm,
+        bodyWeightKg: profile.bodyWeightKg,
+        activityFactor: profile.activityFactor,
+        weeklyWorkouts: profile.weeklyWorkouts,
+        weeklyCardioSessions: profile.weeklyCardioSessions,
+        dailySteps: profile.dailySteps,
+        bmrKcal: profile.bmrKcal,
+        tdeeKcal: profile.tdeeKcal,
+        goalMode: profile.selectedSuggestion.label,
+        suggestedGoalKcal: profile.selectedSuggestion.suggestedKcal,
+      },
+      ...(weightHistory.entries.length > 0
+        ? {
+            weightTracking: {
+              latestWeightKg: weightHistory.stats.latestWeightKg,
+              latestDate: weightHistory.stats.latestDate,
+              rollingAvg7d: weightHistory.stats.rollingAvg7d,
+              weeklyDeltaKg: weightHistory.stats.weeklyDeltaKg,
+              minWeightKg: weightHistory.stats.minWeightKg,
+              maxWeightKg: weightHistory.stats.maxWeightKg,
+              recentLogs: weightHistory.entries.slice(-30).map((e) => ({
+                logDate: e.logDate,
+                weightKg: e.weightKg,
+                fasting: e.fasting,
+                notes: e.notes,
+              })),
+            },
+          }
+        : {}),
       goals: {
         bodyWeightKg: goals.bodyWeightKg,
         targetKcal: goals.targetKcal,
@@ -198,10 +263,12 @@ export class AiService {
         targetFatG: goals.targetFatG ?? Math.round(goals.bodyWeightKg * goals.fatPerKg),
         fiberG: goals.fiberG,
       },
-      templates: templates.map((tpl) => ({
+      templates: selectedTemplates.map((tpl) => ({
         name: tpl.name,
         subtitle: tpl.subtitle,
         goalType: tpl.goalType,
+        active: tpl.active,
+        currentStageLabel: tpl.currentStageLabel,
         notes: tpl.notes,
         totals: tpl.totals,
         perKg: tpl.perKg,
@@ -222,6 +289,33 @@ export class AiService {
             fiberG: item.nutrients.fiberG,
             notes: item.notes,
           })),
+          alternatives: (meal.alternatives ?? []).map((alt) => ({
+            name: alt.name,
+            notes: alt.notes,
+            totals: alt.totals,
+            items: alt.items.map((item) => ({
+              name: item.label,
+              itemType: item.itemType,
+              grams: item.grams,
+              servings: item.servings,
+              kcal: item.nutrients.kcal,
+              proteinG: item.nutrients.proteinG,
+              carbsG: item.nutrients.carbsG,
+              fatG: item.nutrients.fatG,
+              fiberG: item.nutrients.fiberG,
+              notes: item.notes,
+            })),
+          })),
+        })),
+        revisionsTimeline: (tpl.revisions ?? []).map((rev) => ({
+          versionNumber: rev.versionNumber,
+          label: rev.label,
+          notes: rev.notes,
+          kcal: rev.totals.kcal,
+          proteinG: rev.totals.proteinG,
+          carbsG: rev.totals.carbsG,
+          fatG: rev.totals.fatG,
+          createdAt: rev.createdAt,
         })),
       })),
       recipes: recipes.map((rec) => ({
@@ -285,17 +379,23 @@ export class AiService {
   }
 
   /**
-   * Monta o contexto completo (Calendário + Treinos + Dieta) em uma única resposta.
+   * Monta o contexto completo (Calendário + Treinos + Dieta) em uma única resposta,
+   * repassando `activeOnly` tanto para treinos quanto para dieta.
    */
-  getFullContext(opts: AiWorkoutsQueryOptions = {}): AiFullContextSnapshot {
+  getFullContext(opts: AiContextQueryOptions = {}): AiFullContextSnapshot {
     return {
       generatedAt: new Date().toISOString(),
       service: 'Meu Espaço',
-      version: '1.0.0',
+      version: '1.1.0',
       mode: 'read-only',
       calendar: this.getCalendarSnapshot(),
-      workouts: this.getWorkoutsSnapshot(opts),
-      diet: this.getDietSnapshot(),
+      workouts: this.getWorkoutsSnapshot({
+        activeOnly: opts.activeOnly,
+        includeCatalog: opts.includeCatalog,
+      }),
+      diet: this.getDietSnapshot({
+        activeOnly: opts.activeOnly,
+      }),
     };
   }
 }
