@@ -10,6 +10,7 @@ data/meu-espaco.db
 data/meu-espaco.db-shm
 data/meu-espaco.db-wal
 data/backups/
+data/rclone/
 data/*.tmp
 
 # Env & logs
