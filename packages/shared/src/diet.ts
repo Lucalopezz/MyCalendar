@@ -142,6 +142,27 @@ export const UpsertDietMealItemSchema = z.object({
 });
 export type UpsertDietMealItemInput = z.input<typeof UpsertDietMealItemSchema>;
 
+export const DietMealAlternativeSchema = z.object({
+  id: z.string().min(1),
+  mealId: z.string().min(1),
+  name: z.string().trim().min(1),
+  notes: z.string().default(''),
+  sortOrder: z.number().int().default(0),
+  items: z.array(DietMealItemSchema),
+  totals: NutrientsSchema,
+  deltaFromPrimary: NutrientsSchema,
+});
+export type DietMealAlternative = z.infer<typeof DietMealAlternativeSchema>;
+
+export const UpsertDietMealAlternativeSchema = z.object({
+  id: z.string().min(1).optional(),
+  name: z.string().trim().min(1),
+  notes: z.string().optional().default(''),
+  sortOrder: z.number().int().optional(),
+  items: z.array(UpsertDietMealItemSchema).optional().default([]),
+});
+export type UpsertDietMealAlternativeInput = z.input<typeof UpsertDietMealAlternativeSchema>;
+
 export const DietMealSchema = z.object({
   id: z.string().min(1),
   templateId: z.string().min(1),
@@ -151,6 +172,7 @@ export const DietMealSchema = z.object({
   sortOrder: z.number().int().default(0),
   items: z.array(DietMealItemSchema),
   totals: NutrientsSchema,
+  alternatives: z.array(DietMealAlternativeSchema).default([]),
 });
 export type DietMeal = z.infer<typeof DietMealSchema>;
 
@@ -161,8 +183,45 @@ export const UpsertDietMealSchema = z.object({
   notes: z.string().optional().default(''),
   sortOrder: z.number().int().optional(),
   items: z.array(UpsertDietMealItemSchema).optional().default([]),
+  alternatives: z.array(UpsertDietMealAlternativeSchema).optional(),
 });
 export type UpsertDietMealInput = z.input<typeof UpsertDietMealSchema>;
+
+export const DietPerKgSchema = z.object({
+  kcal: z.number(),
+  proteinG: z.number(),
+  carbsG: z.number(),
+  fatG: z.number(),
+});
+export type DietPerKg = z.infer<typeof DietPerKgSchema>;
+
+export const DietTemplateRevisionSchema = z.object({
+  id: z.string().min(1),
+  templateId: z.string().min(1),
+  versionNumber: z.number().int().min(1),
+  label: z.string().trim().min(1),
+  notes: z.string().default(''),
+  totals: NutrientsSchema,
+  perKg: DietPerKgSchema,
+  deltaFromPrevious: NutrientsSchema.nullable().default(null),
+  meals: z.array(DietMealSchema),
+  createdAt: z.string(),
+});
+export type DietTemplateRevision = z.infer<typeof DietTemplateRevisionSchema>;
+
+export const CreateDietProgressionSchema = z.object({
+  label: z.string().trim().min(1),
+  notes: z.string().optional().default(''),
+  initialBaselineLabel: z.string().trim().min(1).optional(),
+  meals: z.array(UpsertDietMealSchema).optional(),
+});
+export type CreateDietProgressionInput = z.input<typeof CreateDietProgressionSchema>;
+
+export const RestoreDietRevisionSchema = z.object({
+  label: z.string().trim().min(1).optional(),
+  notes: z.string().optional().default(''),
+});
+export type RestoreDietRevisionInput = z.input<typeof RestoreDietRevisionSchema>;
 
 export const DietTemplateSchema = z.object({
   id: z.string().min(1),
@@ -170,16 +229,14 @@ export const DietTemplateSchema = z.object({
   subtitle: z.string().default(''),
   goalType: DietGoalTypeSchema.default('custom'),
   color: z.string().default('#e67c00'),
+  active: z.boolean().default(false),
   visible: z.boolean().default(true),
   notes: z.string().default(''),
+  currentStageLabel: z.string().default(''),
   meals: z.array(DietMealSchema),
   totals: NutrientsSchema,
-  perKg: z.object({
-    kcal: z.number(),
-    proteinG: z.number(),
-    carbsG: z.number(),
-    fatG: z.number(),
-  }),
+  perKg: DietPerKgSchema,
+  revisions: z.array(DietTemplateRevisionSchema).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -190,8 +247,10 @@ export const CreateDietTemplateSchema = z.object({
   subtitle: z.string().optional().default(''),
   goalType: DietGoalTypeSchema.optional().default('custom'),
   color: z.string().optional().default('#e67c00'),
+  active: z.boolean().optional().default(false),
   visible: z.boolean().optional().default(true),
   notes: z.string().optional().default(''),
+  currentStageLabel: z.string().optional().default(''),
   meals: z.array(UpsertDietMealSchema).optional().default([]),
 });
 export type CreateDietTemplateInput = z.input<typeof CreateDietTemplateSchema>;
@@ -201,8 +260,10 @@ export const UpdateDietTemplateSchema = z.object({
   subtitle: z.string().optional(),
   goalType: DietGoalTypeSchema.optional(),
   color: z.string().optional(),
+  active: z.boolean().optional(),
   visible: z.boolean().optional(),
   notes: z.string().optional(),
+  currentStageLabel: z.string().optional(),
   meals: z.array(UpsertDietMealSchema).optional(),
 });
 export type UpdateDietTemplateInput = z.input<typeof UpdateDietTemplateSchema>;
