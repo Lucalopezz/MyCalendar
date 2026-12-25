@@ -1,11 +1,11 @@
 import { CalendarDays, Dumbbell, Moon, Sparkles, Sun, Utensils } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { CalendarModule } from './components/calendar/CalendarModule';
+import { ProfileMenu } from './components/profile/ProfileMenu';
+import { ProfileModal } from './components/profile/ProfileModal';
+import { WeightModal } from './components/profile/WeightModal';
 import { AiShareModal } from './components/ui/AiShareModal';
-import { ProfileMenu } from './components/ui/ProfileMenu';
-import { ProfileModal } from './components/ui/ProfileModal';
 import { useToast } from './components/ui/Toast';
-import { WeightModal } from './components/ui/WeightModal';
 import { useLiveSync, type LiveSyncEvent } from './lib/api';
 
 const WorkoutsModule = lazy(() =>

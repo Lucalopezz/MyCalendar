@@ -1,7 +1,7 @@
-import { Modal } from './Modal';
+import { Modal } from '../ui/Modal';
 import { WeightTrackerPanel } from './WeightTrackerPanel';
 
-interface WeightModalProps {
+export interface WeightModalProps {
   open: boolean;
   onClose: () => void;
   onWeightSynced?: (latestWeightKg: number) => void;
