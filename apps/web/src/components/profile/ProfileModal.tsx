@@ -1,118 +1,20 @@
-import {
-  ACTIVITY_LEVEL_PRESETS,
-  type BiologicalSex,
-  type CalorieGoalMode,
-  type UserProfile,
-} from '@meu-espaco/shared';
+import { ACTIVITY_LEVEL_PRESETS, type BiologicalSex, type UserProfile } from '@meu-espaco/shared';
 import { Activity, Calculator, Check, Flame, Footprints, Info, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { profileApi } from '../../lib/api';
-import {
-  buildLocalGoalSuggestions,
-  computeLocalBmr,
-  computeLocalTdee,
-  recommendLocalActivityFactor,
-} from '../../lib/energy';
-import { Modal } from './Modal';
-import { useToast } from './Toast';
+import { useEnergyProfile } from '../../hooks/useEnergyProfile';
+import { Modal } from '../ui/Modal';
 
-interface ProfileModalProps {
+export interface ProfileModalProps {
   open: boolean;
   onClose: () => void;
   onSaved?: (profile: UserProfile) => void;
 }
 
+/**
+ * Modal de configuração do perfil corporal, cálculo de gasto energético (Mifflin-St Jeor)
+ * e sincronização das metas calóricas com o módulo de Dieta.
+ */
 export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
-  const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const [name, setName] = useState('');
-  const [sex, setSex] = useState<BiologicalSex>('male');
-  const [age, setAge] = useState(22);
-  const [heightCm, setHeightCm] = useState(175);
-  const [bodyWeightKg, setBodyWeightKg] = useState(75);
-  const [activityFactor, setActivityFactor] = useState(1.55);
-  const [goalMode, setGoalMode] = useState<CalorieGoalMode>('maintenance');
-  const [weeklyWorkouts, setWeeklyWorkouts] = useState(4);
-  const [weeklyCardioSessions, setWeeklyCardioSessions] = useState(2);
-  const [dailySteps, setDailySteps] = useState(7500);
-  const [applySuggestionToGoals, setApplySuggestionToGoals] = useState(true);
-  const [currentGoalKcal, setCurrentGoalKcal] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setLoading(true);
-    profileApi
-      .get()
-      .then((p) => {
-        setName(p.name || '');
-        setSex(p.sex);
-        setAge(p.age);
-        setHeightCm(p.heightCm);
-        setBodyWeightKg(p.bodyWeightKg);
-        setActivityFactor(p.activityFactor);
-        setGoalMode(p.goalMode);
-        setWeeklyWorkouts(p.weeklyWorkouts);
-        setWeeklyCardioSessions(p.weeklyCardioSessions);
-        setDailySteps(p.dailySteps);
-        setCurrentGoalKcal(p.nutritionGoals.targetKcal);
-        setApplySuggestionToGoals(true);
-      })
-      .catch((err) => {
-        toast(`Erro ao carregar perfil: ${(err as Error).message}`, 'error');
-      })
-      .finally(() => setLoading(false));
-  }, [open, toast]);
-
-  const bmr = useMemo(
-    () => computeLocalBmr(bodyWeightKg, heightCm, age, sex),
-    [bodyWeightKg, heightCm, age, sex]
-  );
-  const tdee = useMemo(() => computeLocalTdee(bmr, activityFactor), [bmr, activityFactor]);
-  const suggestions = useMemo(
-    () => buildLocalGoalSuggestions(bmr, tdee, bodyWeightKg),
-    [bmr, tdee, bodyWeightKg]
-  );
-  const selectedSuggestion = useMemo(
-    () => suggestions.find((s) => s.mode === goalMode) ?? suggestions[0],
-    [suggestions, goalMode]
-  );
-  const recommendedFactor = useMemo(
-    () => recommendLocalActivityFactor(weeklyWorkouts, weeklyCardioSessions, dailySteps),
-    [weeklyWorkouts, weeklyCardioSessions, dailySteps]
-  );
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const updated = await profileApi.update({
-        name: name.trim(),
-        sex,
-        age: Math.max(12, Math.min(110, Math.round(age))),
-        heightCm: Math.max(100, Math.min(250, Number(heightCm))),
-        bodyWeightKg: Math.max(30, Math.min(350, Number(bodyWeightKg))),
-        activityFactor: Math.max(1.1, Math.min(2.4, Number(activityFactor))),
-        goalMode,
-        weeklyWorkouts: Math.max(0, Math.min(14, Math.round(weeklyWorkouts))),
-        weeklyCardioSessions: Math.max(0, Math.min(14, Math.round(weeklyCardioSessions))),
-        dailySteps: Math.max(0, Math.min(50000, Math.round(dailySteps))),
-        applySuggestionToGoals,
-      });
-      onSaved?.(updated);
-      toast(
-        applySuggestionToGoals
-          ? `Perfil salvo e metas da dieta atualizadas (${updated.nutritionGoals.targetKcal} kcal · ${updated.bodyWeightKg} kg)`
-          : `Perfil salvo (${updated.bodyWeightKg} kg sincronizado em toda a aplicação)`
-      );
-      onClose();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
+  const vm = useEnergyProfile({ open, onClose, onSaved });
 
   return (
     <Modal
@@ -122,12 +24,12 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
       subtitle="Fórmula de Mifflin-St Jeor como base única de peso, gasto diário e metas em toda a aplicação."
       maxWidth="max-w-3xl"
     >
-      {loading ? (
+      {vm.loading ? (
         <div className="py-10 text-center text-sm text-[var(--text-secondary)]">
           Carregando perfil...
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={vm.handleSubmit} className="space-y-5">
           {/* 1. Dados Corporais */}
           <section className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
@@ -137,8 +39,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
               <label className="col-span-2 flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)] sm:col-span-1">
                 <span>Sexo biológico</span>
                 <select
-                  value={sex}
-                  onChange={(e) => setSex(e.target.value as BiologicalSex)}
+                  value={vm.sex}
+                  onChange={(e) => vm.setSex(e.target.value as BiologicalSex)}
                   className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-sm text-[var(--text)]"
                 >
                   <option value="male">Masculino</option>
@@ -153,8 +55,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                   min={12}
                   max={110}
                   required
-                  value={age}
-                  onChange={(e) => setAge(Number(e.target.value))}
+                  value={vm.age}
+                  onChange={(e) => vm.setAge(Number(e.target.value))}
                   className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
                 />
               </label>
@@ -167,8 +69,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                   max={250}
                   step={0.5}
                   required
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(Number(e.target.value))}
+                  value={vm.heightCm}
+                  onChange={(e) => vm.setHeightCm(Number(e.target.value))}
                   className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
                 />
               </label>
@@ -181,8 +83,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                   max={350}
                   step={0.1}
                   required
-                  value={bodyWeightKg}
-                  onChange={(e) => setBodyWeightKg(Number(e.target.value))}
+                  value={vm.bodyWeightKg}
+                  onChange={(e) => vm.setBodyWeightKg(Number(e.target.value))}
                   className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm font-semibold text-[var(--text)]"
                 />
               </label>
@@ -191,9 +93,9 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                 <span>Nome (opcional)</span>
                 <input
                   type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Lucas"
+                  value={vm.name}
+                  onChange={(e) => vm.setName(e.target.value)}
+                  placeholder="Seu nome"
                   className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
                 />
               </label>
@@ -215,15 +117,14 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
               </div>
               <button
                 type="button"
-                onClick={() => setActivityFactor(recommendedFactor)}
+                onClick={() => vm.setActivityFactor(vm.recommendedFactor)}
                 className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Usar sugerido ({recommendedFactor})</span>
+                <span>Usar sugerido ({vm.recommendedFactor})</span>
               </button>
             </div>
 
-            {/* Auxiliar de rotina (treinos, cardio, passos) */}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
               <label className="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
                 <span>Treinos/semana</span>
@@ -231,8 +132,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                   type="number"
                   min={0}
                   max={14}
-                  value={weeklyWorkouts}
-                  onChange={(e) => setWeeklyWorkouts(Number(e.target.value))}
+                  value={vm.weeklyWorkouts}
+                  onChange={(e) => vm.setWeeklyWorkouts(Number(e.target.value))}
                   className="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm text-[var(--text)]"
                 />
               </label>
@@ -242,8 +143,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                   type="number"
                   min={0}
                   max={14}
-                  value={weeklyCardioSessions}
-                  onChange={(e) => setWeeklyCardioSessions(Number(e.target.value))}
+                  value={vm.weeklyCardioSessions}
+                  onChange={(e) => vm.setWeeklyCardioSessions(Number(e.target.value))}
                   className="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm text-[var(--text)]"
                 />
               </label>
@@ -257,8 +158,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                   min={0}
                   max={50000}
                   step={500}
-                  value={dailySteps}
-                  onChange={(e) => setDailySteps(Number(e.target.value))}
+                  value={vm.dailySteps}
+                  onChange={(e) => vm.setDailySteps(Number(e.target.value))}
                   className="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm text-[var(--text)]"
                 />
               </label>
@@ -270,23 +171,22 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                   max={2.4}
                   step={0.025}
                   required
-                  value={activityFactor}
-                  onChange={(e) => setActivityFactor(Number(e.target.value))}
+                  value={vm.activityFactor}
+                  onChange={(e) => vm.setActivityFactor(Number(e.target.value))}
                   className="min-h-[38px] rounded-xl border border-[var(--primary)]/50 bg-[var(--bg)] px-3 py-1.5 text-sm font-bold text-[var(--primary)]"
                 />
               </label>
             </div>
 
-            {/* Cards clicáveis com explicação de cada nível */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {ACTIVITY_LEVEL_PRESETS.map((preset) => {
-                const selected = Math.abs(activityFactor - preset.factor) < 0.005;
-                const isRec = Math.abs(recommendedFactor - preset.factor) < 0.005;
+                const selected = Math.abs(vm.activityFactor - preset.factor) < 0.005;
+                const isRec = Math.abs(vm.recommendedFactor - preset.factor) < 0.005;
                 return (
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => setActivityFactor(preset.factor)}
+                    onClick={() => vm.setActivityFactor(preset.factor)}
                     className={`flex flex-col gap-1 rounded-xl border p-3 text-left transition cursor-pointer ${
                       selected
                         ? 'border-[var(--primary)] bg-[var(--primary-soft)]/70'
@@ -324,7 +224,8 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                 <span>TMB (Basal — Mifflin-St Jeor)</span>
               </div>
               <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
-                {bmr} <span className="text-xs font-medium text-[var(--text-muted)]">kcal/dia</span>
+                {vm.bmr}{' '}
+                <span className="text-xs font-medium text-[var(--text-muted)]">kcal/dia</span>
               </div>
               <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                 Gasto em repouso absoluto
@@ -337,11 +238,11 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                 <span>GET / TDEE (Manutenção)</span>
               </div>
               <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
-                {tdee}{' '}
+                {vm.tdee}{' '}
                 <span className="text-xs font-medium text-[var(--text-muted)]">kcal/dia</span>
               </div>
               <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                TMB × {activityFactor} (fator de atividade)
+                TMB × {vm.activityFactor} (fator de atividade)
               </div>
             </div>
 
@@ -350,12 +251,12 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
                 Sugestão para seu objetivo
               </div>
               <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
-                {selectedSuggestion.suggestedKcal}{' '}
+                {vm.selectedSuggestion.suggestedKcal}{' '}
                 <span className="text-xs font-medium text-[var(--text-secondary)]">kcal/dia</span>
               </div>
               <div className="mt-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
-                P {selectedSuggestion.suggestedProteinG}g · C {selectedSuggestion.suggestedCarbsG}g
-                · G {selectedSuggestion.suggestedFatG}g
+                P {vm.selectedSuggestion.suggestedProteinG}g · C{' '}
+                {vm.selectedSuggestion.suggestedCarbsG}g · G {vm.selectedSuggestion.suggestedFatG}g
               </div>
             </div>
           </section>
@@ -366,13 +267,13 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
               3. Selecione o objetivo da dieta
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {suggestions.map((sug) => {
-                const selected = sug.mode === goalMode;
+              {vm.suggestions.map((sug) => {
+                const selected = sug.mode === vm.goalMode;
                 return (
                   <button
                     key={sug.mode}
                     type="button"
-                    onClick={() => setGoalMode(sug.mode)}
+                    onClick={() => vm.setGoalMode(sug.mode)}
                     className={`flex flex-col justify-between gap-1.5 rounded-xl border p-3 text-left transition cursor-pointer ${
                       selected
                         ? 'border-[var(--primary)] bg-[var(--primary-soft)]/70'
@@ -408,21 +309,21 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
           <label className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 text-xs cursor-pointer select-none">
             <input
               type="checkbox"
-              checked={applySuggestionToGoals}
-              onChange={(e) => setApplySuggestionToGoals(e.target.checked)}
+              checked={vm.applySuggestionToGoals}
+              onChange={(e) => vm.setApplySuggestionToGoals(e.target.checked)}
               className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
             />
             <div className="space-y-0.5">
               <div className="font-semibold text-[var(--text)]">
-                Aplicar sugestão de calorias e macros ({selectedSuggestion.suggestedKcal} kcal) às
-                metas da Dieta
+                Aplicar sugestão de calorias e macros ({vm.selectedSuggestion.suggestedKcal} kcal)
+                às metas da Dieta
               </div>
               <p className="text-[var(--text-secondary)]">
                 <Info className="mr-1 inline h-3.5 w-3.5 align-text-bottom text-[var(--primary)]" />
-                O peso corporal ({bodyWeightKg} kg) é sempre sincronizado automaticamente em toda a
-                aplicação.{' '}
-                {currentGoalKcal !== null && (
-                  <span>Meta atual salva na Dieta: {currentGoalKcal} kcal.</span>
+                O peso corporal ({vm.bodyWeightKg} kg) é sempre sincronizado automaticamente em toda
+                a aplicação.{' '}
+                {vm.currentGoalKcal !== null && (
+                  <span>Meta atual salva na Dieta: {vm.currentGoalKcal} kcal.</span>
                 )}
               </p>
             </div>
@@ -438,10 +339,10 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={vm.saving}
               className="min-h-[42px] rounded-xl bg-[var(--primary)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Salvando...' : 'Salvar perfil'}
+              {vm.saving ? 'Salvando...' : 'Salvar perfil'}
             </button>
           </div>
         </form>

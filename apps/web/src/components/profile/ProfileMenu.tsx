@@ -1,7 +1,7 @@
 import { Calculator, Scale, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-interface ProfileMenuProps {
+export interface ProfileMenuProps {
   onOpenWeight: () => void;
   onOpenEnergyProfile: () => void;
 }
