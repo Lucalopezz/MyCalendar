@@ -2,7 +2,10 @@ import { CalendarDays, Dumbbell, Moon, Sparkles, Sun, Utensils } from 'lucide-re
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { CalendarModule } from './components/calendar/CalendarModule';
 import { AiShareModal } from './components/ui/AiShareModal';
+import { ProfileMenu } from './components/ui/ProfileMenu';
+import { ProfileModal } from './components/ui/ProfileModal';
 import { useToast } from './components/ui/Toast';
+import { WeightModal } from './components/ui/WeightModal';
 import { useLiveSync, type LiveSyncEvent } from './lib/api';
 
 const WorkoutsModule = lazy(() =>
@@ -36,6 +39,8 @@ export function App() {
 
   const [syncTicks, setSyncTicks] = useState({ calendar: 0, workouts: 0, diet: 0 });
   const [aiShareOpen, setAiShareOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [weightOpen, setWeightOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -123,6 +128,10 @@ export function App() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <ProfileMenu
+            onOpenWeight={() => setWeightOpen(true)}
+            onOpenEnergyProfile={() => setProfileOpen(true)}
+          />
           <button
             type="button"
             onClick={() => setAiShareOpen(true)}
@@ -191,6 +200,28 @@ export function App() {
         })}
       </nav>
       <AiShareModal open={aiShareOpen} onClose={() => setAiShareOpen(false)} />
+      <ProfileModal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onSaved={() =>
+          setSyncTicks((prev) => ({
+            calendar: prev.calendar + 1,
+            workouts: prev.workouts,
+            diet: prev.diet + 1,
+          }))
+        }
+      />
+      <WeightModal
+        open={weightOpen}
+        onClose={() => setWeightOpen(false)}
+        onWeightSynced={() =>
+          setSyncTicks((prev) => ({
+            calendar: prev.calendar + 1,
+            workouts: prev.workouts,
+            diet: prev.diet + 1,
+          }))
+        }
+      />
     </div>
   );
 }
