@@ -78,10 +78,13 @@ export function WorkoutSessionsGrid({
                 </div>
 
                 <ul className="divide-y divide-[var(--border-light)] px-4 py-1 text-sm">
-                  {s.exercises.map((item) => (
+                  {s.exercises.map((item, idx) => (
                     <li key={item.id} className="py-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
+                          <span className="mr-1.5 font-mono text-xs text-[var(--text-muted)]">
+                            {idx + 1}.
+                          </span>
                           <span className="font-medium text-[var(--text)]">
                             {item.exercise?.name ?? item.exerciseId}
                           </span>
