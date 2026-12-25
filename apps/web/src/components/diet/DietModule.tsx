@@ -10,6 +10,7 @@ import { DietMacroSummaryCard } from './DietMacroSummaryCard';
 import { DietMealCard } from './DietMealCard';
 import { DietProgressionModal } from './DietProgressionModal';
 import { DietRecipesTab } from './DietRecipesTab';
+import { DietStagesBar } from './DietStagesBar';
 import { DietTemplateBar } from './DietTemplateBar';
 import { DietTemplateModal } from './DietTemplateModal';
 import { DietTimelineModal } from './DietTimelineModal';
@@ -106,6 +107,15 @@ export function DietModule({ syncTick }: DietModuleProps) {
                 onDuplicateTemplate={(id) => void vm.handleDuplicateTpl(id)}
                 onDeleteTemplate={(id) => void vm.handleDeleteTpl(id)}
               />
+
+              {vm.activeTpl && (
+                <DietStagesBar
+                  template={vm.activeTpl}
+                  onSelectRevision={(revId) => void vm.handleSelectRevision(revId)}
+                  onCreateProgression={() => vm.setProgressionModalOpen(true)}
+                  onOpenTimeline={() => vm.setTimelineModalOpen(true)}
+                />
+              )}
 
               {vm.activeTpl && vm.goals && (
                 <>
