@@ -1,5 +1,6 @@
 import type {
   CreateExerciseInput,
+  CreateWorkoutLayerInput,
   CreateWorkoutPlanInput,
   CreateWorkoutSessionInput,
   Exercise,
@@ -9,16 +10,21 @@ import type {
   SessionWithPlanName,
   UpdateExerciseInput,
   UpdateMuscleTargetsInput,
+  UpdateWorkoutLayerInput,
   UpdateWorkoutPlanInput,
   UpdateWorkoutSessionInput,
+  UpsertWorkoutLayerItemInput,
+  WorkoutLayerItem,
+  WorkoutPlan,
   WorkoutPlanWithVolume,
   WorkoutSession,
   WorkoutSessionExercise,
+  WorkoutVolumeLayer,
 } from '@meu-espaco/shared';
 import { badRequest, notFound } from '../http/errors.js';
 import { makeId } from '../http/utils.js';
 import type { WorkoutsRepository } from '../repositories/workoutsRepo.js';
-import { computePlanVolume } from '../utils/workoutVolume.js';
+import { applyVolumeLayersToPlan, computePlanVolume } from '../utils/workoutVolume.js';
 
 export class WorkoutsService {
   constructor(private readonly repo: WorkoutsRepository) {}
@@ -101,25 +107,21 @@ export class WorkoutsService {
 
   listPlans(): WorkoutPlanWithVolume[] {
     const muscles = this.repo.listMuscleGroups();
-    return this.repo.listPlans().map((p) => ({
-      ...p,
-      volume: computePlanVolume(p, muscles),
-    }));
+    return this.repo.listPlans().map((p) => this.hydratePlanVolume(p, muscles));
   }
 
   getPlan(id: string): WorkoutPlanWithVolume {
     const plan = this.repo.getPlanById(id);
     if (!plan) throw notFound('Plano de treino não encontrado.');
-    return {
-      ...plan,
-      volume: computePlanVolume(plan, this.repo.listMuscleGroups()),
-    };
+    return this.hydratePlanVolume(plan, this.repo.listMuscleGroups());
   }
 
-  getPlanVolume(id: string): PlanVolumeSummary {
+  getPlanVolume(id: string, layerId?: string | null): PlanVolumeSummary {
     const plan = this.repo.getPlanById(id);
     if (!plan) throw notFound('Plano de treino não encontrado.');
-    return computePlanVolume(plan, this.repo.listMuscleGroups());
+    const targetLayerId = layerId !== undefined ? layerId : plan.activeLayerId;
+    const effective = applyVolumeLayersToPlan(plan, targetLayerId);
+    return computePlanVolume(effective, this.repo.listMuscleGroups());
   }
 
   createPlan(input: CreateWorkoutPlanInput): WorkoutPlanWithVolume {
@@ -128,20 +130,29 @@ export class WorkoutsService {
       name: input.name.trim(),
       subtitle: (input.subtitle ?? '').trim(),
       active: Boolean(input.active),
+      activeLayerId: input.activeLayerId ?? null,
       weekSchedule: input.weekSchedule ?? {},
     });
     return this.getPlan(created.id);
   }
 
   updatePlan(id: string, patch: UpdateWorkoutPlanInput): WorkoutPlanWithVolume {
+    if (patch.activeLayerId) {
+      const plan = this.repo.getPlanById(id);
+      if (!plan) throw notFound('Plano de treino não encontrado.');
+      const layerExists = plan.layers.some((l) => l.id === patch.activeLayerId);
+      if (!layerExists) {
+        throw badRequest('Camada de volume selecionada não pertence a este plano.');
+      }
+    }
     const updated = this.repo.updatePlan(id, patch);
     if (!updated) throw notFound('Plano de treino não encontrado.');
     return this.getPlan(id);
   }
 
   /**
-   * Clona um plano de treino completo com novas sessões, novos exercícios de sessão
-   * e o mapeamento da agenda semanal remapeado para os novos IDs de sessão.
+   * Clona um plano de treino completo com novas sessões, novos exercícios de sessão,
+   * camadas de volume remapeadas e agenda semanal apontando para os novos IDs.
    */
   duplicatePlan(id: string, name?: string): WorkoutPlanWithVolume {
     const orig = this.repo.getPlanById(id);
@@ -153,10 +164,12 @@ export class WorkoutsService {
       name: name?.trim() || `${orig.name} (Cópia)`,
       subtitle: orig.subtitle,
       active: false,
+      activeLayerId: null,
       weekSchedule: {},
     });
 
     const sessionIdMap = new Map<string, string>();
+    const sessionExerciseIdMap = new Map<string, string>();
     for (const s of orig.sessions) {
       const newSessionId = makeId('ws');
       sessionIdMap.set(s.id, newSessionId);
@@ -165,16 +178,48 @@ export class WorkoutsService {
         name: s.name,
         subtitle: s.subtitle,
         color: s.color,
-        exercises: s.exercises.map((e, idx) => ({
-          id: makeId('wse'),
-          exerciseId: e.exerciseId,
-          sets: e.sets,
-          repRange: e.repRange,
-          baseLoadKg: e.baseLoadKg,
-          restSeconds: e.restSeconds,
-          notes: e.notes,
-          sortOrder: idx,
-        })),
+        exercises: s.exercises.map((e, idx) => {
+          const newSeId = makeId('wse');
+          sessionExerciseIdMap.set(e.id, newSeId);
+          return {
+            id: newSeId,
+            exerciseId: e.exerciseId,
+            sets: e.sets,
+            repRange: e.repRange,
+            baseLoadKg: e.baseLoadKg,
+            restSeconds: e.restSeconds,
+            notes: e.notes,
+            sortOrder: idx,
+          };
+        }),
+      });
+    }
+
+    const layerIdMap = new Map<string, string>();
+    for (const layer of orig.layers) {
+      const newLayerId = makeId('wpl');
+      layerIdMap.set(layer.id, newLayerId);
+      this.repo.createLayer(newPlanId, {
+        id: newLayerId,
+        name: layer.name,
+        description: layer.description,
+        items: layer.items
+          .filter((item) => sessionIdMap.has(item.sessionId))
+          .map((item, idx) => ({
+            id: makeId('wli'),
+            sessionId: sessionIdMap.get(item.sessionId)!,
+            action: item.action,
+            sessionExerciseId: item.sessionExerciseId
+              ? (sessionExerciseIdMap.get(item.sessionExerciseId) ?? null)
+              : null,
+            exerciseId: item.exerciseId,
+            setsDelta: item.setsDelta,
+            repRange: item.repRange,
+            baseLoadKg: item.baseLoadKg,
+            restSeconds: item.restSeconds,
+            notes: item.notes,
+            sortOrder: idx,
+          })),
       });
     }
 
@@ -182,7 +227,10 @@ export class WorkoutsService {
     for (const [dayKey, sid] of Object.entries(orig.weekSchedule)) {
       mappedSchedule[dayKey] = sid ? (sessionIdMap.get(sid) ?? null) : null;
     }
-    this.repo.updatePlan(newPlanId, { weekSchedule: mappedSchedule });
+    this.repo.updatePlan(newPlanId, {
+      weekSchedule: mappedSchedule,
+      activeLayerId: orig.activeLayerId ? (layerIdMap.get(orig.activeLayerId) ?? null) : null,
+    });
     return this.getPlan(newPlanId);
   }
 
@@ -237,7 +285,127 @@ export class WorkoutsService {
     if (!ok) throw notFound('Sessão de treino não encontrada.');
   }
 
+  /**
+   * Cria uma camada de escalabilidade de volume dentro de um plano existente,
+   * validando que todos os ajustes referenciem sessões e exercícios válidos do plano.
+   */
+  createLayer(planId: string, input: CreateWorkoutLayerInput): WorkoutVolumeLayer {
+    const plan = this.repo.getPlanById(planId);
+    if (!plan) throw notFound('Plano de treino não encontrado.');
+    const items = this.normalizeLayerItems(plan, input.items ?? []);
+    return this.repo.createLayer(planId, {
+      id: makeId('wpl'),
+      name: input.name.trim(),
+      description: (input.description ?? '').trim(),
+      items,
+    });
+  }
+
+  /**
+   * Atualiza nome, descrição, ordem ou ajustes de uma camada de volume existente.
+   */
+  updateLayer(layerId: string, patch: UpdateWorkoutLayerInput): WorkoutVolumeLayer {
+    const existing = this.repo.getLayerById(layerId);
+    if (!existing) throw notFound('Camada de volume não encontrada.');
+    const plan = this.repo.getPlanById(existing.planId);
+    if (!plan) throw notFound('Plano de treino não encontrado.');
+
+    const items = patch.items ? this.normalizeLayerItems(plan, patch.items) : undefined;
+    const updated = this.repo.updateLayer(layerId, {
+      name: patch.name !== undefined ? patch.name.trim() : undefined,
+      description: patch.description !== undefined ? patch.description.trim() : undefined,
+      sortOrder: patch.sortOrder,
+      items,
+    });
+    if (!updated) throw notFound('Camada de volume não encontrada.');
+    return updated;
+  }
+
+  deleteLayer(layerId: string): void {
+    const ok = this.repo.deleteLayer(layerId);
+    if (!ok) throw notFound('Camada de volume não encontrada.');
+  }
+
   getSessionWithPlan(sessionId: string): SessionWithPlanName | null {
     return this.repo.getSessionById(sessionId);
+  }
+
+  /**
+   * Calcula tanto o volume efetivo da camada ativa quanto o volume da Camada 1 (Base)
+   * de um plano de treino para exibir deltas precisos na interface e na API de IA.
+   */
+  private hydratePlanVolume(plan: WorkoutPlan, muscles: MuscleGroup[]): WorkoutPlanWithVolume {
+    const baseVolume = computePlanVolume(plan, muscles);
+    const activeLayer = plan.activeLayerId
+      ? (plan.layers.find((l) => l.id === plan.activeLayerId) ?? null)
+      : null;
+    const effectivePlan = activeLayer ? applyVolumeLayersToPlan(plan, activeLayer.id) : plan;
+    const volume = activeLayer ? computePlanVolume(effectivePlan, muscles) : baseVolume;
+
+    return {
+      ...plan,
+      volume,
+      baseVolume,
+      activeLayerName: activeLayer?.name ?? null,
+    };
+  }
+
+  /**
+   * Valida e normaliza a lista de ajustes (`add_exercise` ou `add_sets`) de uma camada,
+   * garantindo consistência com as sessões e exercícios cadastrados no plano.
+   */
+  private normalizeLayerItems(
+    plan: WorkoutPlan,
+    rawItems: UpsertWorkoutLayerItemInput[]
+  ): WorkoutLayerItem[] {
+    const sessionMap = new Map(plan.sessions.map((s) => [s.id, s]));
+    const exercisesMap = new Map(this.repo.listExercises().map((e) => [e.id, e]));
+
+    return rawItems.map((item, idx) => {
+      const session = sessionMap.get(item.sessionId);
+      if (!session) {
+        throw badRequest(`Sessão inválida para a camada: ${item.sessionId}`);
+      }
+
+      if (item.action === 'add_sets') {
+        if (!item.sessionExerciseId) {
+          throw badRequest('Ajuste de séries precisa informar sessionExerciseId.');
+        }
+        const existsInSession = session.exercises.some((e) => e.id === item.sessionExerciseId);
+        if (!existsInSession) {
+          throw badRequest('Exercício da sessão não encontrado para ajuste de séries.');
+        }
+        return {
+          id: item.id || makeId('wli'),
+          sessionId: item.sessionId,
+          action: 'add_sets',
+          sessionExerciseId: item.sessionExerciseId,
+          exerciseId: null,
+          setsDelta: item.setsDelta ?? 1,
+          repRange: item.repRange ?? '8-12',
+          baseLoadKg: null,
+          restSeconds: item.restSeconds ?? 90,
+          notes: (item.notes ?? '').trim(),
+          sortOrder: item.sortOrder ?? idx,
+        };
+      }
+
+      if (!item.exerciseId || !exercisesMap.has(item.exerciseId)) {
+        throw badRequest('Exercício extra da camada não encontrado no catálogo.');
+      }
+      return {
+        id: item.id || makeId('wli'),
+        sessionId: item.sessionId,
+        action: 'add_exercise',
+        sessionExerciseId: null,
+        exerciseId: item.exerciseId,
+        setsDelta: Math.max(1, item.setsDelta ?? 2),
+        repRange: item.repRange ?? '8-12',
+        baseLoadKg: item.baseLoadKg ?? null,
+        restSeconds: item.restSeconds ?? 90,
+        notes: (item.notes ?? '').trim(),
+        sortOrder: item.sortOrder ?? idx,
+      };
+    });
   }
 }

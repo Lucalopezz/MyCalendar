@@ -3,25 +3,31 @@ import {
   type Exercise,
   type MuscleGroup,
   type WorkoutSession,
+  type WorkoutVolumeLayer,
 } from '@meu-espaco/shared';
 import {
   CalendarCheck,
+  Check,
   CheckCircle2,
   Copy,
   Dumbbell,
+  Layers,
   Pencil,
   Plus,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { integrationApi, workoutsApi, type WorkoutPlanWithVolume } from '../../lib/api';
+import { buildEffectiveSessionsForPlan } from '../../lib/workoutLayers';
+import { MobileCollapsibleToolbar } from '../ui/MobileCollapsibleToolbar';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import { ExerciseModal } from './ExerciseModal';
 import { ExercisesCatalog } from './ExercisesCatalog';
 import { MuscleTargetsModal } from './MuscleTargetsModal';
 import { SessionModal } from './SessionModal';
+import { VolumeLayersModal, type SaveVolumeLayerPayload } from './VolumeLayersModal';
 
 interface WorkoutsModuleProps {
   syncTick: number;
@@ -60,6 +66,7 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [plans, setPlans] = useState<WorkoutPlanWithVolume[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+  const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
   const [volumeMode, setVolumeMode] = useState<'fractional' | 'direct'>('fractional');
   const [loading, setLoading] = useState(true);
 
@@ -72,6 +79,10 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
     open: boolean;
     session: WorkoutSession | null;
   }>({ open: false, session: null });
+  const [layerModal, setLayerModal] = useState<{
+    open: boolean;
+    layer: WorkoutVolumeLayer | null;
+  }>({ open: false, layer: null });
   const [newPlanModal, setNewPlanModal] = useState(false);
   const [newPlanName, setNewPlanName] = useState('');
   const [newPlanSub, setNewPlanSub] = useState('');
@@ -89,6 +100,12 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
       setSelectedPlanId((prev) =>
         prev && p.some((x) => x.id === prev) ? prev : (p.find((x) => x.active)?.id ?? p[0]?.id ?? '')
       );
+      setSelectedCompareIds((prev) => {
+        const validPrev = prev.filter((id) => p.some((x) => x.id === id));
+        if (validPrev.length > 0) return validPrev;
+        // Por padrão seleciona o plano vigente + o próximo para uma comparação limpa logo ao abrir.
+        return p.slice(0, Math.min(2, p.length)).map((x) => x.id);
+      });
     } catch (err) {
       toast(`Erro ao carregar treinos: ${(err as Error).message}`, 'error');
     } finally {
@@ -106,6 +123,30 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
 
   const activePlan = plans.find((p) => p.id === selectedPlanId) ?? plans[0] ?? null;
 
+  const comparedPlans = useMemo(
+    () => plans.filter((p) => selectedCompareIds.includes(p.id)),
+    [plans, selectedCompareIds]
+  );
+
+  const effectiveSessions = useMemo(
+    () => (activePlan ? buildEffectiveSessionsForPlan(activePlan) : []),
+    [activePlan]
+  );
+
+  const activeLayerObj = useMemo(
+    () =>
+      activePlan?.activeLayerId
+        ? (activePlan.layers.find((l) => l.id === activePlan.activeLayerId) ?? null)
+        : null,
+    [activePlan]
+  );
+
+  const toggleComparePlan = (planId: string) => {
+    setSelectedCompareIds((prev) =>
+      prev.includes(planId) ? prev.filter((id) => id !== planId) : [...prev, planId]
+    );
+  };
+
   const handleScheduleChange = async (dayKey: string, sessionId: string) => {
     if (!activePlan) return;
     try {
@@ -122,7 +163,56 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
     try {
       await workoutsApi.updatePlan(planId, { active: true });
       await loadAll();
-      toast('Divisão definida como ativa');
+      toast('Treino definido como vigente');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  const handleSelectVolumeLayer = async (layerId: string | null) => {
+    if (!activePlan) return;
+    try {
+      await workoutsApi.updatePlan(activePlan.id, { activeLayerId: layerId });
+      await loadAll();
+      const targetName = layerId
+        ? (activePlan.layers.find((l) => l.id === layerId)?.name ?? 'Camada')
+        : 'Camada 1 (Base)';
+      toast(`Camada ativa: ${targetName}`);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  const handleSaveLayer = async (payload: SaveVolumeLayerPayload) => {
+    if (!activePlan) return;
+    try {
+      if (payload.layerId) {
+        await workoutsApi.updateLayer(payload.layerId, {
+          name: payload.name,
+          description: payload.description,
+          items: payload.items,
+        });
+        toast('Camada de volume atualizada');
+      } else {
+        const created = await workoutsApi.createLayer(activePlan.id, {
+          name: payload.name,
+          description: payload.description,
+          items: payload.items,
+        });
+        await workoutsApi.updatePlan(activePlan.id, { activeLayerId: created.id });
+        toast(`Camada "${created.name}" criada e ativada`);
+      }
+      await loadAll();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  const handleDeleteLayer = async (layerId: string) => {
+    try {
+      await workoutsApi.deleteLayer(layerId);
+      await loadAll();
+      toast('Camada de volume excluída');
     } catch (err) {
       toast((err as Error).message, 'error');
     }
@@ -191,8 +281,16 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* Sub-header */}
-      <div className="flex flex-col gap-2.5 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
+      {/* Sub-header (recolhível no celular) */}
+      <MobileCollapsibleToolbar
+        summaryLabel={
+          subTab === 'plans'
+            ? `Planos e volume · ${volumeMode === 'fractional' ? 'Fracionado' : 'Só direto'}`
+            : subTab === 'compare'
+              ? `Comparar divisões · ${volumeMode === 'fractional' ? 'Fracionado' : 'Só direto'}`
+              : `Catálogo (${exercises.length})`
+        }
+      >
         <div className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1">
           {(
             [
@@ -253,7 +351,7 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
             <span>Metas</span>
           </button>
         </div>
-      </div>
+      </MobileCollapsibleToolbar>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
@@ -267,140 +365,213 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
             />
           )}
 
+          {/* TAB 2: COMPARE SPLITS (Issue #2: seleção específica de divisões) */}
           {subTab === 'compare' && (
             <div className="space-y-5">
-              <div>
-                <h2 className="text-xl font-bold text-[var(--text)]">
-                  Comparação de divisões por grupamento muscular
-                </h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  Modo ativo:{' '}
-                  <strong>
-                    {volumeMode === 'fractional'
-                      ? 'Total fracionado (Primário 1.0 + Secundário 0.5)'
-                      : 'Apenas séries diretas (Primário 1.0)'}
-                  </strong>
-                </p>
-              </div>
-
-              {/* Mobile comparison cards (< md) */}
-              <div className="space-y-3 md:hidden">
-                {muscles.map((m) => (
-                  <div
-                    key={m.id}
-                    className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4"
-                  >
-                    <div className="mb-3 flex items-center justify-between">
-                      <h3 className="text-base font-bold text-[var(--text)]">{m.name}</h3>
-                      <span className="text-xs font-medium text-[var(--text-muted)]">
-                        Meta: {m.minSets}–{m.maxSets} séries
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      {plans.map((p) => {
-                        const entry = p.volume.byMuscle.find((x) => x.muscleGroupId === m.id);
-                        const val =
-                          volumeMode === 'fractional'
-                            ? (entry?.totalSets ?? 0)
-                            : (entry?.directSets ?? 0);
-                        const st =
-                          STATUS_META[
-                            volumeMode === 'fractional'
-                              ? (entry?.statusTotal ?? 'below')
-                              : (entry?.statusDirect ?? 'below')
-                          ];
-                        return (
-                          <div
-                            key={p.id}
-                            className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2 text-sm"
-                          >
-                            <span className="truncate font-medium text-[var(--text-secondary)]">
-                              {p.name}
-                            </span>
-                            <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                              <strong className="text-[var(--text)]">{val}</strong>
-                              <span
-                                className={`rounded-md px-2 py-0.5 text-xs font-semibold ${st.badge}`}
-                              >
-                                {st.label}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+              <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-xl font-bold text-[var(--text)]">
+                      Comparação de divisões por grupamento muscular
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                      Selecione abaixo quais treinos entram na comparação · Modo:{' '}
+                      <strong>
+                        {volumeMode === 'fractional'
+                          ? 'Total fracionado (Primário 1.0 + Secundário 0.5)'
+                          : 'Apenas séries diretas (Primário 1.0)'}
+                      </strong>
+                    </p>
                   </div>
-                ))}
+                  <div className="flex items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCompareIds(plans.map((p) => p.id))}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
+                    >
+                      Selecionar todas
+                    </button>
+                    {plans.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCompareIds(plans.slice(0, 2).map((p) => p.id))}
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
+                      >
+                        Apenas 2
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {plans.map((p) => {
+                    const selected = selectedCompareIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleComparePlan(p.id)}
+                        className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 py-1.5 text-sm font-semibold transition cursor-pointer ${
+                          selected
+                            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                            : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-4 w-4 items-center justify-center rounded border ${
+                            selected
+                              ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                              : 'border-[var(--border)]'
+                          }`}
+                        >
+                          {selected && <Check className="h-3 w-3" />}
+                        </span>
+                        <span>{p.name}</span>
+                        {p.active && (
+                          <span className="rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success)]">
+                            Vigente
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Desktop comparison table (md+) */}
-              <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-                      <th className="px-5 py-3.5 font-semibold">Grupamento muscular</th>
-                      <th className="px-4 py-3.5 font-semibold">Meta</th>
-                      {plans.map((p) => (
-                        <th key={p.id} className="px-4 py-3.5 font-semibold">
-                          <div className="flex items-center gap-2">
-                            <span>{p.name}</span>
-                            {p.active && (
-                              <span className="rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-xs text-[var(--success)]">
-                                Ativo
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 text-xs font-normal text-[var(--text-muted)]">
-                            {p.volume.sessionsPerWeek}x/sem · {p.volume.totalDirectSets} séries
-                          </div>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-light)]">
+              {comparedPlans.length < 2 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)] p-8 text-center">
+                  <p className="text-base font-semibold text-[var(--text)]">
+                    Selecione pelo menos 2 divisões acima para comparar
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    Atualmente {comparedPlans.length} de {plans.length} divisão(ões) selecionada(s).
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Mobile comparison cards (< md) */}
+                  <div className="space-y-3 md:hidden">
                     {muscles.map((m) => (
-                      <tr key={m.id} className="hover:bg-[var(--bg-subtle)]/70">
-                        <td className="px-5 py-3 font-semibold text-[var(--text)]">{m.name}</td>
-                        <td className="px-4 py-3 tabular-nums text-[var(--text-secondary)]">
-                          {m.minSets}–{m.maxSets}
-                        </td>
-                        {plans.map((p) => {
-                          const entry = p.volume.byMuscle.find((x) => x.muscleGroupId === m.id);
-                          const val =
-                            volumeMode === 'fractional'
-                              ? (entry?.totalSets ?? 0)
-                              : (entry?.directSets ?? 0);
-                          const st =
-                            STATUS_META[
+                      <div
+                        key={m.id}
+                        className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4"
+                      >
+                        <div className="mb-3 flex items-center justify-between">
+                          <h3 className="text-base font-bold text-[var(--text)]">{m.name}</h3>
+                          <span className="text-xs font-medium text-[var(--text-muted)]">
+                            Meta: {m.minSets}–{m.maxSets} séries
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {comparedPlans.map((p) => {
+                            const entry = p.volume.byMuscle.find((x) => x.muscleGroupId === m.id);
+                            const val =
                               volumeMode === 'fractional'
-                                ? (entry?.statusTotal ?? 'below')
-                                : (entry?.statusDirect ?? 'below')
-                            ];
-                          return (
-                            <td key={p.id} className="px-4 py-3 tabular-nums">
-                              <span
-                                className={`inline-block rounded-lg px-2.5 py-0.5 font-bold ${
-                                  val === 0 ? 'text-[var(--text-muted)]' : st.badge
-                                }`}
+                                ? (entry?.totalSets ?? 0)
+                                : (entry?.directSets ?? 0);
+                            const st =
+                              STATUS_META[
+                                volumeMode === 'fractional'
+                                  ? (entry?.statusTotal ?? 'below')
+                                  : (entry?.statusDirect ?? 'below')
+                              ];
+                            return (
+                              <div
+                                key={p.id}
+                                className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2 text-sm"
                               >
-                                {val}
-                              </span>
-                              {volumeMode === 'fractional' && entry && entry.secondarySets > 0 && (
-                                <span className="ml-1.5 text-xs text-[var(--text-muted)]">
-                                  ({entry.directSets}+{entry.secondarySets})
+                                <span className="truncate font-medium text-[var(--text-secondary)]">
+                                  {p.name}
+                                  {p.activeLayerName ? ` (${p.activeLayerName})` : ''}
                                 </span>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
+                                <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                                  <strong className="text-[var(--text)]">{val}</strong>
+                                  <span
+                                    className={`rounded-md px-2 py-0.5 text-xs font-semibold ${st.badge}`}
+                                  >
+                                    {st.label}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+
+                  {/* Desktop comparison table (md+) */}
+                  <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+                          <th className="px-5 py-3.5 font-semibold">Grupamento muscular</th>
+                          <th className="px-4 py-3.5 font-semibold">Meta</th>
+                          {comparedPlans.map((p) => (
+                            <th key={p.id} className="px-4 py-3.5 font-semibold">
+                              <div className="flex items-center gap-2">
+                                <span>{p.name}</span>
+                                {p.active && (
+                                  <span className="rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-xs text-[var(--success)]">
+                                    Vigente
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 text-xs font-normal text-[var(--text-muted)]">
+                                {p.volume.sessionsPerWeek}x/sem · {p.volume.totalDirectSets} séries
+                                {p.activeLayerName ? ` · ${p.activeLayerName}` : ''}
+                              </div>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-light)]">
+                        {muscles.map((m) => (
+                          <tr key={m.id} className="hover:bg-[var(--bg-subtle)]/70">
+                            <td className="px-5 py-3 font-semibold text-[var(--text)]">{m.name}</td>
+                            <td className="px-4 py-3 tabular-nums text-[var(--text-secondary)]">
+                              {m.minSets}–{m.maxSets}
+                            </td>
+                            {comparedPlans.map((p) => {
+                              const entry = p.volume.byMuscle.find((x) => x.muscleGroupId === m.id);
+                              const val =
+                                volumeMode === 'fractional'
+                                  ? (entry?.totalSets ?? 0)
+                                  : (entry?.directSets ?? 0);
+                              const st =
+                                STATUS_META[
+                                  volumeMode === 'fractional'
+                                    ? (entry?.statusTotal ?? 'below')
+                                    : (entry?.statusDirect ?? 'below')
+                                ];
+                              return (
+                                <td key={p.id} className="px-4 py-3 tabular-nums">
+                                  <span
+                                    className={`inline-block rounded-lg px-2.5 py-0.5 font-bold ${
+                                      val === 0 ? 'text-[var(--text-muted)]' : st.badge
+                                    }`}
+                                  >
+                                    {val}
+                                  </span>
+                                  {volumeMode === 'fractional' && entry && entry.secondarySets > 0 && (
+                                    <span className="ml-1.5 text-xs text-[var(--text-muted)]">
+                                      ({entry.directSets}+{entry.secondarySets})
+                                    </span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
+          {/* TAB 1: PLANS, VOLUME LAYERS & SESSIONS */}
           {subTab === 'plans' && (
             <div className="space-y-5">
               {/* Plan Selector Bar */}
@@ -419,7 +590,12 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                     >
                       <Dumbbell className="h-4 w-4 shrink-0" />
                       <span>{p.name}</span>
-                      {p.active && <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />}
+                      {p.active && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success)]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Vigente
+                        </span>
+                      )}
                     </button>
                   ))}
                   <button
@@ -438,17 +614,18 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                       <button
                         type="button"
                         onClick={() => void handleSetActivePlan(activePlan.id)}
-                        className="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--success)]/40 bg-[var(--success-soft)] px-3.5 py-2 text-sm font-semibold text-[var(--success)] hover:opacity-90 cursor-pointer"
                       >
-                        Definir como ativo
+                        <CheckCircle2 className="h-4 w-4" />
+                        Definir como vigente
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => void handleSyncToCalendar(activePlan.id)}
-                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[var(--success-soft)] px-3.5 py-2 text-sm font-semibold text-[var(--success)] hover:opacity-90 cursor-pointer"
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold text-[var(--text)] hover:bg-[var(--bg-hover)] cursor-pointer"
                     >
-                      <CalendarCheck className="h-4 w-4" />
+                      <CalendarCheck className="h-4 w-4 text-[var(--primary)]" />
                       Sincronizar calendário
                     </button>
                     <button
@@ -472,6 +649,80 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                   </div>
                 )}
               </div>
+
+              {/* Issue #5: Camadas de escalabilidade de volume dentro do mesmo plano */}
+              {activePlan && (
+                <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Layers className="h-4 w-4 text-[var(--primary)]" />
+                      <span className="text-sm font-bold text-[var(--text)]">
+                        Camadas de volume desta rotina
+                      </span>
+                      {activeLayerObj && (
+                        <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
+                          +
+                          {Math.round(
+                            (activePlan.volume.totalDirectSets -
+                              activePlan.baseVolume.totalDirectSets) *
+                              100
+                          ) / 100}{' '}
+                          séries/sem vs base
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleSelectVolumeLayer(null)}
+                        className={`min-h-[36px] rounded-xl border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                          activePlan.activeLayerId === null
+                            ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                            : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                        }`}
+                      >
+                        Camada 1 — Base ({activePlan.baseVolume.totalDirectSets}s)
+                      </button>
+
+                      {activePlan.layers.map((layer) => {
+                        const isSelected = activePlan.activeLayerId === layer.id;
+                        return (
+                          <div key={layer.id} className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleSelectVolumeLayer(layer.id)}
+                              className={`min-h-[36px] rounded-xl border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                                isSelected
+                                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-hover)]'
+                              }`}
+                            >
+                              {layer.name}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setLayerModal({ open: true, layer })}
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
+                              title={`Editar ${layer.name}`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        onClick={() => setLayerModal({ open: true, layer: null })}
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-dashed border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Nova camada
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {activePlan && (
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -516,7 +767,7 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                       </div>
                     </section>
 
-                    {/* Sessions List */}
+                    {/* Sessions List (com camada ativa aplicada visualmente) */}
                     <section className="space-y-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-base font-bold text-[var(--text)]">
@@ -532,16 +783,19 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                         </button>
                       </div>
 
-                      {activePlan.sessions.length === 0 ? (
+                      {effectiveSessions.length === 0 ? (
                         <div className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">
                           Nenhuma sessão nesta divisão ainda. Clique em "+ Nova sessão".
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                          {activePlan.sessions.map((s) => {
+                          {effectiveSessions.map((s) => {
+                            const rawSession =
+                              activePlan.sessions.find((orig) => orig.id === s.id) ?? null;
                             const sessionVol = activePlan.volume.bySession.find(
                               (x) => x.sessionId === s.id
                             );
+                            const deltaSets = s.effectiveTotalSets - s.baseTotalSets;
                             return (
                               <div
                                 key={s.id}
@@ -554,8 +808,13 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                                       {s.name}
                                     </h4>
                                     <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                                      <strong>{sessionVol?.totalSets ?? 0} séries</strong> ·{' '}
-                                      {s.exercises.length} exercícios
+                                      <strong>{sessionVol?.totalSets ?? s.effectiveTotalSets} séries</strong>
+                                      {deltaSets !== 0 && (
+                                        <span className="ml-1 font-semibold text-[var(--primary)]">
+                                          ({deltaSets > 0 ? `+${deltaSets}` : deltaSets} da camada)
+                                        </span>
+                                      )}{' '}
+                                      · {s.exercises.length} exercícios
                                       {sessionVol && sessionVol.frequencyPerWeek > 0
                                         ? ` · ${sessionVol.frequencyPerWeek}x/sem`
                                         : ' · não alocado'}
@@ -563,9 +822,9 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                                   </div>
                                   <button
                                     type="button"
-                                    onClick={() => setSessionModal({ open: true, session: s })}
+                                    onClick={() => setSessionModal({ open: true, session: rawSession })}
                                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text)] cursor-pointer"
-                                    title="Editar sessão"
+                                    title="Editar sessão base"
                                   >
                                     <Pencil className="h-4 w-4" />
                                   </button>
@@ -575,9 +834,23 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                                   {s.exercises.map((item) => (
                                     <li key={item.id} className="py-3">
                                       <div className="flex items-start justify-between gap-2">
-                                        <span className="font-medium text-[var(--text)]">
-                                          {item.exercise?.name ?? item.exerciseId}
-                                        </span>
+                                        <div className="min-w-0">
+                                          <span className="font-medium text-[var(--text)]">
+                                            {item.exercise?.name ?? item.exerciseId}
+                                          </span>
+                                          {item.addedByLayerName && (
+                                            <span className="ml-1.5 rounded-md bg-[var(--primary-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--primary)]">
+                                              {item.addedByLayerName}
+                                            </span>
+                                          )}
+                                          {!item.addedByLayerName && item.setsDeltaFromBase !== 0 && (
+                                            <span className="ml-1.5 rounded-md bg-[var(--success-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--success)]">
+                                              {item.setsDeltaFromBase > 0
+                                                ? `+${item.setsDeltaFromBase}s`
+                                                : `${item.setsDeltaFromBase}s`}
+                                            </span>
+                                          )}
+                                        </div>
                                         <span className="shrink-0 rounded-lg bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--text)]">
                                           {item.sets} × {item.repRange}
                                           {item.baseLoadKg !== null ? ` · ${item.baseLoadKg}kg` : ''}
@@ -611,6 +884,7 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                             {volumeMode === 'fractional'
                               ? 'Séries diretas (1.0) + sinergistas (0.5 padrão)'
                               : 'Apenas séries diretas no músculo primário'}
+                            {activeLayerObj ? ` · ${activeLayerObj.name}` : ' · Camada 1 (Base)'}
                           </p>
                         </div>
                         <span className="shrink-0 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
@@ -629,8 +903,16 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                             </div>
                             <div className="space-y-3">
                               {entries.map((entry) => {
+                                const baseEntry = activePlan.baseVolume.byMuscle.find(
+                                  (b) => b.muscleGroupId === entry.muscleGroupId
+                                );
                                 const val =
                                   volumeMode === 'fractional' ? entry.totalSets : entry.directSets;
+                                const baseVal =
+                                  volumeMode === 'fractional'
+                                    ? (baseEntry?.totalSets ?? val)
+                                    : (baseEntry?.directSets ?? val);
+                                const deltaFromBase = Math.round((val - baseVal) * 100) / 100;
                                 const statusKey =
                                   volumeMode === 'fractional'
                                     ? entry.statusTotal
@@ -646,8 +928,15 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
                                       <span className="font-medium text-[var(--text)]">
                                         {entry.muscleName}
                                       </span>
-                                      <div className="flex items-center gap-2 tabular-nums">
+                                      <div className="flex items-center gap-1.5 tabular-nums">
                                         <strong style={{ color: st.bar }}>{val}</strong>
+                                        {deltaFromBase !== 0 && (
+                                          <span className="rounded bg-[var(--primary-soft)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--primary)]">
+                                            {deltaFromBase > 0
+                                              ? `+${deltaFromBase}`
+                                              : deltaFromBase}
+                                          </span>
+                                        )}
                                         {volumeMode === 'fractional' && entry.secondarySets > 0 && (
                                           <span className="text-xs text-[var(--text-muted)]">
                                             ({entry.directSets}+{entry.secondarySets})
@@ -741,6 +1030,17 @@ export function WorkoutsModule({ syncTick }: WorkoutsModuleProps) {
           await loadAll();
           toast('Sessão excluída');
         }}
+      />
+
+      <VolumeLayersModal
+        open={layerModal.open}
+        plan={activePlan}
+        layer={layerModal.layer}
+        exercises={exercises}
+        muscles={muscles}
+        onClose={() => setLayerModal({ open: false, layer: null })}
+        onSave={handleSaveLayer}
+        onDelete={handleDeleteLayer}
       />
 
       <Modal
