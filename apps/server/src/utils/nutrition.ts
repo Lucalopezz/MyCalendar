@@ -322,6 +322,7 @@ export function hydrateDietTemplate(
     visible: raw.visible,
     notes: raw.notes,
     currentStageLabel: raw.currentStageLabel,
+    activeRevisionId: raw.activeRevisionId,
     meals,
     totals: rounded,
     perKg: {

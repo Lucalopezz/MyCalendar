@@ -410,6 +410,13 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_workout_layer_items_layer ON workout_layer_items(layer_id);
     `,
   },
+  {
+    version: 8,
+    name: '008_diet_active_revision',
+    sql: `
+      ALTER TABLE diet_templates ADD COLUMN active_revision_id TEXT;
+    `,
+  },
 ];
 
 /**
