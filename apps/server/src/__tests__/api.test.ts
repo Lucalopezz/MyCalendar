@@ -269,36 +269,40 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     const upper1 = planBefore.data.sessions[0];
     const firstEx = upper1.exercises[0];
 
-    // Cria Camada 2 somando +1 série no 1º exercício da Upper 1 e adicionando 2 séries de Face Pull
-    const createdLayer = await reqJson<{ id: string; name: string; items: unknown[] }>(
-      '/api/workouts/plans/wp_ul_atual/layers',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          name: 'Camada 2 — +Volume Upper',
-          description: 'Mais volume na Upper 1',
-          items: [
-            {
-              sessionId: upper1.id,
-              action: 'add_sets',
-              sessionExerciseId: firstEx.id,
-              setsDelta: 1,
-            },
-            {
-              sessionId: upper1.id,
-              action: 'add_exercise',
-              exerciseId: 'ex_face_pull',
-              setsDelta: 2,
-              repRange: '12-15',
-            },
-          ],
-        }),
-      }
-    );
+    // Cria Camada 2 somando +1 série no 1º exercício da Upper 1 e adicionando 2 séries de Face Pull na 2ª posição (index 1 — issue #11)
+    const createdLayer = await reqJson<{
+      id: string;
+      name: string;
+      items: Array<{ id: string; action: string; insertPosition: number | null }>;
+    }>('/api/workouts/plans/wp_ul_atual/layers', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'Camada 2 — +Volume Upper',
+        description: 'Mais volume na Upper 1',
+        items: [
+          {
+            sessionId: upper1.id,
+            action: 'add_sets',
+            sessionExerciseId: firstEx.id,
+            setsDelta: 1,
+          },
+          {
+            sessionId: upper1.id,
+            action: 'add_exercise',
+            exerciseId: 'ex_face_pull',
+            setsDelta: 2,
+            repRange: '12-15',
+            insertPosition: 1,
+          },
+        ],
+      }),
+    });
     assert.equal(createdLayer.status, 201);
     assert.equal(createdLayer.data.items.length, 2);
+    const addedFacePullItem = createdLayer.data.items.find((i) => i.action === 'add_exercise')!;
+    assert.equal(addedFacePullItem.insertPosition, 1);
 
-    // Ativa Camada 2 no plano
+    // Ativa Camada 2 no plano e confirma ordem do exercício inserido (index 1) via API de IA
     const activated = await reqJson<{
       activeLayerId: string | null;
       activeLayerName: string | null;
@@ -314,6 +318,58 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.equal(activated.data.baseVolume.totalDirectSets, baseSets);
     assert.equal(activated.data.volume.totalDirectSets, baseSets + 3);
 
+    const aiLayer2 = await reqJson<{
+      plans: Array<{
+        sessions: Array<{ exercises: Array<{ name: string; sets: number }> }>;
+      }>;
+    }>('/api/ai/workouts?activeOnly=true');
+    assert.equal(aiLayer2.status, 200);
+    assert.equal(
+      aiLayer2.data.plans[0].sessions[0].exercises[1].name,
+      'Face Pull',
+      'Added exercise must appear at chosen insertPosition (index 1)'
+    );
+    assert.equal(aiLayer2.data.plans[0].sessions[0].exercises[1].sets, 2);
+
+    // Issue #12: Camada 3 construída cumulativamente sobre Camada 2 (somando +1 série no Face Pull vindo da Camada 2)
+    const createdLayer3 = await reqJson<{ id: string; name: string }>(
+      '/api/workouts/plans/wp_ul_atual/layers',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Camada 3 — +Volume sobre Camada 2',
+          description: 'Escala em cima da Camada 2',
+          items: [
+            {
+              sessionId: upper1.id,
+              action: 'add_sets',
+              sessionExerciseId: addedFacePullItem.id,
+              setsDelta: 1,
+            },
+          ],
+        }),
+      }
+    );
+    assert.equal(createdLayer3.status, 201);
+
+    const activatedLayer3 = await reqJson<{
+      activeLayerId: string | null;
+      volume: { totalDirectSets: number };
+    }>('/api/workouts/plans/wp_ul_atual', {
+      method: 'PATCH',
+      body: JSON.stringify({ activeLayerId: createdLayer3.data.id }),
+    });
+    assert.equal(activatedLayer3.status, 200);
+    assert.equal(activatedLayer3.data.volume.totalDirectSets, baseSets + 4);
+
+    const aiLayer3 = await reqJson<{
+      plans: Array<{
+        sessions: Array<{ exercises: Array<{ name: string; sets: number }> }>;
+      }>;
+    }>('/api/ai/workouts?activeOnly=true');
+    assert.equal(aiLayer3.data.plans[0].sessions[0].exercises[1].name, 'Face Pull');
+    assert.equal(aiLayer3.data.plans[0].sessions[0].exercises[1].sets, 3);
+
     // Verifica que a consulta ?layerId=base continua retornando o volume da Camada 1 Base
     const baseVol = await reqJson<{ totalDirectSets: number }>(
       '/api/workouts/plans/wp_ul_atual/volume?layerId=base'
@@ -321,7 +377,12 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.equal(baseVol.status, 200);
     assert.equal(baseVol.data.totalDirectSets, baseSets);
 
-    // Excluir camada volta automaticamente para activeLayerId = null
+    // Excluir Camada 3 e Camada 2 volta automaticamente para activeLayerId = null
+    const del3 = await reqJson<{ deleted: string }>(
+      `/api/workouts/layers/${createdLayer3.data.id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(del3.status, 200);
     const del = await reqJson<{ deleted: string }>(
       `/api/workouts/layers/${createdLayer.data.id}`,
       { method: 'DELETE' }
