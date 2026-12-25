@@ -44,6 +44,29 @@ function upgradeLegacyPlaceholderSeeds(db: Db, tacoDataPath: string): void {
 }
 
 /**
+ * Garante que exista uma dieta marcada como vigente em bancos recém-migrados ou
+ * recém-populados, escolhendo `dt_inc2` (estágio mais recente da progressão real)
+ * ou o último template cadastrado caso nenhum esteja ativo.
+ */
+function ensureActiveDietTemplate(db: Db): void {
+  const hasActive = db.prepare('SELECT 1 FROM diet_templates WHERE active = 1 LIMIT 1').get();
+  if (hasActive) return;
+
+  const preferred = db
+    .prepare("SELECT id FROM diet_templates WHERE id = 'dt_inc2' LIMIT 1")
+    .get() as { id: string } | undefined;
+  const fallback =
+    preferred ??
+    (db
+      .prepare('SELECT id FROM diet_templates ORDER BY created_at DESC, id DESC LIMIT 1')
+      .get() as { id: string } | undefined);
+
+  if (fallback) {
+    db.prepare('UPDATE diet_templates SET active = 1 WHERE id = ?').run(fallback.id);
+  }
+}
+
+/**
  * Inicializa a conexão SQLite, aplica migrações, importa o calendário legado
  * (quando o banco está vazio), popula seeds idempotentes e instancia o gerenciador de backups.
  */
@@ -55,6 +78,7 @@ export function initDatabase(config: AppConfig): DatabaseContext {
   seedDietIfEmpty(db, config.tacoDataPath);
   upgradeLegacyPlaceholderSeeds(db, config.tacoDataPath);
   replaceWrong2024SplitsWithNov2026(db);
+  ensureActiveDietTemplate(db);
 
   const backup = new BackupManager(db, config.dbPath, config.backupDir);
   return { db, backup };

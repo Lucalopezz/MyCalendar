@@ -7,9 +7,12 @@ import type {
   SessionWithPlanName,
   UpdateMuscleTargetsInput,
   UpdateWorkoutPlanInput,
+  WorkoutLayerAction,
+  WorkoutLayerItem,
   WorkoutPlan,
   WorkoutSession,
   WorkoutSessionExercise,
+  WorkoutVolumeLayer,
 } from '@meu-espaco/shared';
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
@@ -19,6 +22,7 @@ export interface CreateWorkoutPlanRepoInput {
   name: string;
   subtitle: string;
   active: boolean;
+  activeLayerId?: string | null;
   weekSchedule: Record<string, string | null>;
 }
 
@@ -36,6 +40,20 @@ export interface UpdateWorkoutSessionRepoInput {
   color?: string;
   sortOrder?: number;
   exercises?: WorkoutSessionExercise[];
+}
+
+export interface CreateWorkoutLayerRepoInput {
+  id: string;
+  name: string;
+  description: string;
+  items: WorkoutLayerItem[];
+}
+
+export interface UpdateWorkoutLayerRepoInput {
+  name?: string;
+  description?: string;
+  sortOrder?: number;
+  items?: WorkoutLayerItem[];
 }
 
 export class WorkoutsRepository {
@@ -250,12 +268,14 @@ export class WorkoutsRepository {
       name: string;
       subtitle: string;
       active: number;
+      active_layer_id: string | null;
       created_at: string;
       updated_at: string;
     }>;
 
     const exercisesMap = new Map(this.listExercises().map((e) => [e.id, e]));
     const sessionsByPlan = this.loadAllSessionsMap(exercisesMap);
+    const layersByPlan = this.loadAllLayersMap(exercisesMap);
     const scheduleByPlan = this.loadAllSchedulesMap();
 
     return planRows.map((p) => ({
@@ -263,6 +283,7 @@ export class WorkoutsRepository {
       name: p.name,
       subtitle: p.subtitle,
       active: Boolean(p.active),
+      activeLayerId: p.active_layer_id ?? null,
       weekSchedule: scheduleByPlan.get(p.id) ?? {
         seg: null,
         ter: null,
@@ -273,6 +294,7 @@ export class WorkoutsRepository {
         dom: null,
       },
       sessions: sessionsByPlan.get(p.id) ?? [],
+      layers: layersByPlan.get(p.id) ?? [],
       createdAt: p.created_at,
       updatedAt: p.updated_at,
     }));
@@ -349,9 +371,17 @@ export class WorkoutsRepository {
       }
       this.db
         .prepare(
-          'INSERT INTO workout_plans (id, name, subtitle, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+          'INSERT INTO workout_plans (id, name, subtitle, active, active_layer_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
         )
-        .run(input.id, input.name, input.subtitle, input.active ? 1 : 0, now, now);
+        .run(
+          input.id,
+          input.name,
+          input.subtitle,
+          input.active ? 1 : 0,
+          input.activeLayerId ?? null,
+          now,
+          now
+        );
 
       const insSched = this.db.prepare(
         'INSERT OR REPLACE INTO workout_plan_schedule (plan_id, day_key, session_id) VALUES (?, ?, ?)'
@@ -372,14 +402,17 @@ export class WorkoutsRepository {
       if (patch.active) {
         this.db.prepare('UPDATE workout_plans SET active = 0 WHERE id != ?').run(id);
       }
+      const nextActiveLayerId =
+        patch.activeLayerId !== undefined ? patch.activeLayerId : existing.activeLayerId;
       this.db
         .prepare(
-          'UPDATE workout_plans SET name = ?, subtitle = ?, active = ?, updated_at = ? WHERE id = ?'
+          'UPDATE workout_plans SET name = ?, subtitle = ?, active = ?, active_layer_id = ?, updated_at = ? WHERE id = ?'
         )
         .run(
           patch.name ?? existing.name,
           patch.subtitle ?? existing.subtitle,
           (patch.active ?? existing.active) ? 1 : 0,
+          nextActiveLayerId,
           now,
           id
         );
@@ -498,6 +531,233 @@ export class WorkoutsRepository {
       return true;
     }
     return false;
+  }
+
+  getLayerById(layerId: string): WorkoutVolumeLayer | null {
+    const row = this.db
+      .prepare('SELECT * FROM workout_plan_layers WHERE id = ?')
+      .get(layerId) as
+      | {
+          id: string;
+          plan_id: string;
+          name: string;
+          description: string;
+          sort_order: number;
+        }
+      | undefined;
+    if (!row) return null;
+
+    const exercisesMap = new Map(this.listExercises().map((e) => [e.id, e]));
+    const itemRows = this.db
+      .prepare('SELECT * FROM workout_layer_items WHERE layer_id = ? ORDER BY sort_order ASC, id ASC')
+      .all(layerId) as Array<{
+      id: string;
+      session_id: string;
+      action: string;
+      session_exercise_id: string | null;
+      exercise_id: string | null;
+      sets_delta: number;
+      rep_range: string;
+      base_load_kg: number | null;
+      rest_seconds: number;
+      notes: string;
+      sort_order: number;
+    }>;
+
+    return {
+      id: row.id,
+      planId: row.plan_id,
+      name: row.name,
+      description: row.description,
+      sortOrder: Number(row.sort_order),
+      items: itemRows.map((i) => ({
+        id: i.id,
+        sessionId: i.session_id,
+        action: i.action as WorkoutLayerAction,
+        sessionExerciseId: i.session_exercise_id,
+        exerciseId: i.exercise_id,
+        setsDelta: Number(i.sets_delta),
+        repRange: i.rep_range,
+        baseLoadKg: i.base_load_kg === null ? null : Number(i.base_load_kg),
+        restSeconds: Number(i.rest_seconds),
+        notes: i.notes,
+        sortOrder: Number(i.sort_order),
+        exercise: i.exercise_id ? exercisesMap.get(i.exercise_id) : undefined,
+      })),
+    };
+  }
+
+  createLayer(planId: string, layer: CreateWorkoutLayerRepoInput): WorkoutVolumeLayer {
+    withTransaction(this.db, () => {
+      const maxRow = this.db
+        .prepare('SELECT COALESCE(MAX(sort_order), 0) as m FROM workout_plan_layers WHERE plan_id = ?')
+        .get(planId) as { m: number };
+
+      this.db
+        .prepare(
+          'INSERT INTO workout_plan_layers (id, plan_id, name, description, sort_order) VALUES (?, ?, ?, ?, ?)'
+        )
+        .run(layer.id, planId, layer.name, layer.description, Number(maxRow.m) + 1);
+
+      const insItem = this.db.prepare(
+        `INSERT INTO workout_layer_items
+         (id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      layer.items.forEach((item, idx) => {
+        insItem.run(
+          item.id,
+          layer.id,
+          item.sessionId,
+          item.action,
+          item.sessionExerciseId,
+          item.exerciseId,
+          item.setsDelta,
+          item.repRange,
+          item.baseLoadKg,
+          item.restSeconds,
+          item.notes,
+          idx
+        );
+      });
+
+      this.db
+        .prepare('UPDATE workout_plans SET updated_at = ? WHERE id = ?')
+        .run(new Date().toISOString(), planId);
+    });
+    return this.getLayerById(layer.id)!;
+  }
+
+  updateLayer(layerId: string, patch: UpdateWorkoutLayerRepoInput): WorkoutVolumeLayer | null {
+    const cur = this.getLayerById(layerId);
+    if (!cur) return null;
+
+    withTransaction(this.db, () => {
+      this.db
+        .prepare(
+          'UPDATE workout_plan_layers SET name = ?, description = ?, sort_order = ? WHERE id = ?'
+        )
+        .run(
+          patch.name ?? cur.name,
+          patch.description ?? cur.description,
+          patch.sortOrder ?? cur.sortOrder,
+          layerId
+        );
+
+      if (patch.items) {
+        this.db.prepare('DELETE FROM workout_layer_items WHERE layer_id = ?').run(layerId);
+        const insItem = this.db.prepare(
+          `INSERT INTO workout_layer_items
+           (id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        patch.items.forEach((item, idx) => {
+          insItem.run(
+            item.id,
+            layerId,
+            item.sessionId,
+            item.action,
+            item.sessionExerciseId,
+            item.exerciseId,
+            item.setsDelta,
+            item.repRange,
+            item.baseLoadKg,
+            item.restSeconds,
+            item.notes,
+            idx
+          );
+        });
+      }
+
+      this.db
+        .prepare('UPDATE workout_plans SET updated_at = ? WHERE id = ?')
+        .run(new Date().toISOString(), cur.planId);
+    });
+    return this.getLayerById(layerId);
+  }
+
+  deleteLayer(layerId: string): boolean {
+    const existing = this.getLayerById(layerId);
+    if (!existing) return false;
+
+    withTransaction(this.db, () => {
+      this.db
+        .prepare('UPDATE workout_plans SET active_layer_id = NULL WHERE active_layer_id = ?')
+        .run(layerId);
+      this.db.prepare('DELETE FROM workout_plan_layers WHERE id = ?').run(layerId);
+      this.db
+        .prepare('UPDATE workout_plans SET updated_at = ? WHERE id = ?')
+        .run(new Date().toISOString(), existing.planId);
+    });
+    return true;
+  }
+
+  /**
+   * Carrega todas as camadas de escalabilidade de volume e seus ajustes em um
+   * mapa indexado por `planId`, evitando consultas N+1 ao listar planos.
+   */
+  private loadAllLayersMap(exercisesMap: Map<string, Exercise>): Map<string, WorkoutVolumeLayer[]> {
+    const layerRows = this.db
+      .prepare('SELECT * FROM workout_plan_layers ORDER BY sort_order ASC, id ASC')
+      .all() as Array<{
+      id: string;
+      plan_id: string;
+      name: string;
+      description: string;
+      sort_order: number;
+    }>;
+
+    const itemRows = this.db
+      .prepare('SELECT * FROM workout_layer_items ORDER BY sort_order ASC, id ASC')
+      .all() as Array<{
+      id: string;
+      layer_id: string;
+      session_id: string;
+      action: string;
+      session_exercise_id: string | null;
+      exercise_id: string | null;
+      sets_delta: number;
+      rep_range: string;
+      base_load_kg: number | null;
+      rest_seconds: number;
+      notes: string;
+      sort_order: number;
+    }>;
+
+    const itemsByLayer = new Map<string, WorkoutLayerItem[]>();
+    for (const i of itemRows) {
+      const list = itemsByLayer.get(i.layer_id) ?? [];
+      list.push({
+        id: i.id,
+        sessionId: i.session_id,
+        action: i.action as WorkoutLayerAction,
+        sessionExerciseId: i.session_exercise_id,
+        exerciseId: i.exercise_id,
+        setsDelta: Number(i.sets_delta),
+        repRange: i.rep_range,
+        baseLoadKg: i.base_load_kg === null ? null : Number(i.base_load_kg),
+        restSeconds: Number(i.rest_seconds),
+        notes: i.notes,
+        sortOrder: Number(i.sort_order),
+        exercise: i.exercise_id ? exercisesMap.get(i.exercise_id) : undefined,
+      });
+      itemsByLayer.set(i.layer_id, list);
+    }
+
+    const byPlan = new Map<string, WorkoutVolumeLayer[]>();
+    for (const l of layerRows) {
+      const list = byPlan.get(l.plan_id) ?? [];
+      list.push({
+        id: l.id,
+        planId: l.plan_id,
+        name: l.name,
+        description: l.description,
+        sortOrder: Number(l.sort_order),
+        items: itemsByLayer.get(l.id) ?? [],
+      });
+      byPlan.set(l.plan_id, list);
+    }
+    return byPlan;
   }
 
   /**

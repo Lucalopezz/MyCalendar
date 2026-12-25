@@ -2,20 +2,26 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   CalendarSettings,
   CalendarState,
+  CreateDietProgressionInput,
   CreateDietTemplateInput,
   CreateExerciseInput,
   CreateFoodInput,
   CreateRecipeInput,
+  CreateWeightLogInput,
+  CreateWorkoutLayerInput,
   CreateWorkoutPlanInput,
   CreateWorkoutSessionInput,
   DietTemplate,
   Exercise,
   Food,
   FoodSource,
+  ImportWeightLogsResult,
+  ImportWeightLogsTextInput,
   MuscleGroup,
   NutritionGoals,
   PutStateInput,
   Recipe,
+  RestoreDietRevisionInput,
   Routine,
   UnifiedDayView,
   UnifiedWeekOverview,
@@ -27,12 +33,18 @@ import type {
   UpdateRecipeInput,
   UpdateRoutineInput,
   UpdateSettingsInput,
+  UpdateUserProfileInput,
   UpdateWeekDayIntegrationInput,
+  UpdateWeightLogInput,
+  UpdateWorkoutLayerInput,
   UpdateWorkoutPlanInput,
   UpdateWorkoutSessionInput,
+  UserProfile,
   WeekDayKey,
+  WeightHistoryResponse,
   WorkoutPlanWithVolume,
   WorkoutSession,
+  WorkoutVolumeLayer,
 } from '@meu-espaco/shared';
 
 export type { WorkoutPlanWithVolume };
@@ -157,6 +169,18 @@ export const workoutsApi = {
     }),
   deleteSession: (sessionId: string) =>
     api<DeletedResponse>(`/api/workouts/sessions/${sessionId}`, { method: 'DELETE' }),
+  createLayer: (planId: string, payload: CreateWorkoutLayerInput) =>
+    api<WorkoutVolumeLayer>(`/api/workouts/plans/${planId}/layers`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateLayer: (layerId: string, payload: UpdateWorkoutLayerInput) =>
+    api<WorkoutVolumeLayer>(`/api/workouts/layers/${layerId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteLayer: (layerId: string) =>
+    api<DeletedResponse>(`/api/workouts/layers/${layerId}`, { method: 'DELETE' }),
 };
 
 export const dietApi = {
@@ -201,6 +225,20 @@ export const dietApi = {
     }),
   deleteTemplate: (id: string) =>
     api<DeletedResponse>(`/api/diet/templates/${id}`, { method: 'DELETE' }),
+  createProgression: (id: string, payload: CreateDietProgressionInput) =>
+    api<DietTemplate>(`/api/diet/templates/${id}/progressions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  restoreRevision: (id: string, revisionId: string, payload?: RestoreDietRevisionInput) =>
+    api<DietTemplate>(`/api/diet/templates/${id}/revisions/${revisionId}/restore`, {
+      method: 'POST',
+      body: JSON.stringify(payload ?? {}),
+    }),
+  deleteRevision: (id: string, revisionId: string) =>
+    api<DietTemplate>(`/api/diet/templates/${id}/revisions/${revisionId}`, {
+      method: 'DELETE',
+    }),
 };
 
 export const integrationApi = {
@@ -215,6 +253,35 @@ export const integrationApi = {
     api<UnifiedWeekOverview>('/api/integration/week/sync-workout-plan', {
       method: 'POST',
       body: JSON.stringify({ planId }),
+    }),
+};
+
+export const profileApi = {
+  get: () => api<UserProfile>('/api/profile'),
+  update: (payload: UpdateUserProfileInput) =>
+    api<UserProfile>('/api/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  listWeights: () => api<WeightHistoryResponse>('/api/profile/weights'),
+  createWeight: (payload: CreateWeightLogInput) =>
+    api<WeightHistoryResponse>('/api/profile/weights', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  importWeights: (payload: ImportWeightLogsTextInput) =>
+    api<ImportWeightLogsResult>('/api/profile/weights/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateWeight: (id: string, payload: UpdateWeightLogInput) =>
+    api<WeightHistoryResponse>(`/api/profile/weights/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteWeight: (id: string) =>
+    api<WeightHistoryResponse>(`/api/profile/weights/${id}`, {
+      method: 'DELETE',
     }),
 };
 

@@ -1,6 +1,7 @@
 import type { CalendarState } from '@meu-espaco/shared';
 import { Copy } from 'lucide-react';
 import { calendarApi } from '../../lib/api';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { computeLocalStats, fmtDur } from '../../lib/time';
 import { useToast } from '../ui/Toast';
 
@@ -17,10 +18,14 @@ export function SummaryView({ state }: SummaryViewProps) {
   const handleCopyMarkdown = async () => {
     try {
       const md = await calendarApi.exportSummary();
-      await navigator.clipboard.writeText(md);
-      toast('Resumo copiado em Markdown!');
+      const copied = await copyTextToClipboard(md);
+      if (copied) {
+        toast('Resumo copiado em Markdown!');
+      } else {
+        toast('Não foi possível copiar automaticamente neste navegador.', 'error');
+      }
     } catch {
-      toast('Não foi possível copiar para a área de transferência.', 'error');
+      toast('Não foi possível exportar o resumo.', 'error');
     }
   };
 

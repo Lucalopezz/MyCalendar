@@ -16,6 +16,7 @@ export function registerWorkoutsRoutes(router: Router, ctrl: WorkoutsController)
   router.get('/api/workouts/plans/:id/volume', ctrl.getPlanVolume);
   router.post('/api/workouts/plans/:id/duplicate', ctrl.duplicatePlan);
   router.post('/api/workouts/plans/:planId/sessions', ctrl.createSession);
+  router.post('/api/workouts/plans/:planId/layers', ctrl.createLayer);
   router.get('/api/workouts/plans/:id', ctrl.getPlan);
   router.patch('/api/workouts/plans/:id', ctrl.updatePlan);
   router.put('/api/workouts/plans/:id', ctrl.updatePlan);
@@ -24,4 +25,8 @@ export function registerWorkoutsRoutes(router: Router, ctrl: WorkoutsController)
   router.patch('/api/workouts/sessions/:sessionId', ctrl.updateSession);
   router.put('/api/workouts/sessions/:sessionId', ctrl.updateSession);
   router.delete('/api/workouts/sessions/:sessionId', ctrl.deleteSession);
+
+  router.patch('/api/workouts/layers/:layerId', ctrl.updateLayer);
+  router.put('/api/workouts/layers/:layerId', ctrl.updateLayer);
+  router.delete('/api/workouts/layers/:layerId', ctrl.deleteLayer);
 }

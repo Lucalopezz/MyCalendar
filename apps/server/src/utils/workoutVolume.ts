@@ -4,8 +4,70 @@ import type {
   PlanVolumeSummary,
   SessionVolumeSummary,
   WorkoutPlan,
+  WorkoutSession,
 } from '@meu-espaco/shared';
 import { round2 } from '../http/utils.js';
+
+/**
+ * Aplica cumulativamente as camadas de escalabilidade de volume de um plano
+ * (da primeira camada extra até `targetLayerId`) sobre as sessões base.
+ * Quando `targetLayerId` é nulo, retorna o plano na Camada 1 (Base) sem alterações.
+ */
+export function applyVolumeLayersToPlan(
+  plan: WorkoutPlan,
+  targetLayerId: string | null = plan.activeLayerId
+): WorkoutPlan {
+  if (!targetLayerId || plan.layers.length === 0) return plan;
+
+  const sortedLayers = [...plan.layers].sort((a, b) => a.sortOrder - b.sortOrder);
+  const targetIdx = sortedLayers.findIndex((l) => l.id === targetLayerId);
+  if (targetIdx === -1) return plan;
+
+  const activeLayers = sortedLayers.slice(0, targetIdx + 1);
+  const sessions: WorkoutSession[] = plan.sessions.map((s) => ({
+    ...s,
+    exercises: s.exercises.map((e) => ({ ...e })),
+  }));
+  const sessionMap = new Map(sessions.map((s) => [s.id, s]));
+
+  for (const layer of activeLayers) {
+    for (const item of layer.items) {
+      const session = sessionMap.get(item.sessionId);
+      if (!session) continue;
+
+      if (item.action === 'add_sets' && item.sessionExerciseId) {
+        const targetEx = session.exercises.find((e) => e.id === item.sessionExerciseId);
+        if (targetEx) {
+          targetEx.sets = Math.max(1, targetEx.sets + item.setsDelta);
+          if (item.notes) {
+            targetEx.notes = targetEx.notes
+              ? `${targetEx.notes} · [${layer.name}] ${item.notes}`
+              : `[${layer.name}] ${item.notes}`;
+          }
+        }
+      } else if (item.action === 'add_exercise' && item.exerciseId) {
+        session.exercises.push({
+          id: item.id,
+          exerciseId: item.exerciseId,
+          sets: Math.max(1, item.setsDelta),
+          repRange: item.repRange || '8-12',
+          baseLoadKg: item.baseLoadKg ?? null,
+          restSeconds: item.restSeconds ?? 90,
+          notes: item.notes
+            ? `[${layer.name}] ${item.notes}`
+            : `[${layer.name}]`,
+          sortOrder: session.exercises.length,
+          exercise: item.exercise,
+        });
+      }
+    }
+  }
+
+  return {
+    ...plan,
+    sessions,
+  };
+}
 
 /**
  * Classifica um volume semanal de séries em relação à faixa alvo (mínimo–máximo)

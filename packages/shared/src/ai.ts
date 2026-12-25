@@ -22,6 +22,15 @@ export interface AiWorkoutsQueryOptions {
   includeCatalog?: boolean;
 }
 
+export interface AiDietQueryOptions {
+  activeOnly?: boolean;
+}
+
+export interface AiContextQueryOptions {
+  activeOnly?: boolean;
+  includeCatalog?: boolean;
+}
+
 export interface AiWorkoutExerciseSummary {
   name: string;
   sets: number;
@@ -53,10 +62,20 @@ export interface AiMuscleVolumeSummary {
   statusTotal: 'below' | 'optimal' | 'above';
 }
 
+export interface AiWorkoutLayerSummary {
+  name: string;
+  description: string;
+  active: boolean;
+  extraExercisesCount: number;
+  setsAdjustmentsCount: number;
+}
+
 export interface AiWorkoutPlanSummary {
   name: string;
   subtitle: string;
   active: boolean;
+  activeLayerName: string | null;
+  volumeLayers: AiWorkoutLayerSummary[];
   sessionsPerWeek: number;
   totalDirectSetsPerWeek: number;
   weekSchedule: Record<WeekDayKey, string | null>;
@@ -99,6 +118,19 @@ export interface AiDietMealItemSummary {
   notes: string;
 }
 
+export interface AiDietMealAlternativeSummary {
+  name: string;
+  notes: string;
+  totals: {
+    kcal: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    fiberG: number;
+  };
+  items: AiDietMealItemSummary[];
+}
+
 export interface AiDietMealSummary {
   name: string;
   suggestedTime: string | null;
@@ -111,12 +143,26 @@ export interface AiDietMealSummary {
     fiberG: number;
   };
   items: AiDietMealItemSummary[];
+  alternatives: AiDietMealAlternativeSummary[];
+}
+
+export interface AiDietRevisionSummary {
+  versionNumber: number;
+  label: string;
+  notes: string;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  createdAt: string;
 }
 
 export interface AiDietTemplateSummary {
   name: string;
   subtitle: string;
   goalType: DietGoalType;
+  active: boolean;
+  currentStageLabel: string;
   notes: string;
   totals: {
     kcal: number;
@@ -132,6 +178,7 @@ export interface AiDietTemplateSummary {
     fatG: number;
   };
   meals: AiDietMealSummary[];
+  revisionsTimeline: AiDietRevisionSummary[];
 }
 
 export interface AiRecipeSummary {
@@ -148,8 +195,45 @@ export interface AiRecipeSummary {
   ingredients: Array<{ foodName: string; grams: number }>;
 }
 
+export interface AiProfileSummary {
+  name: string;
+  sex: 'male' | 'female';
+  age: number;
+  heightCm: number;
+  bodyWeightKg: number;
+  activityFactor: number;
+  weeklyWorkouts: number;
+  weeklyCardioSessions: number;
+  dailySteps: number;
+  bmrKcal: number;
+  tdeeKcal: number;
+  goalMode: string;
+  suggestedGoalKcal: number;
+}
+
+export interface AiWeightLogEntrySummary {
+  logDate: string;
+  weightKg: number | null;
+  fasting: boolean;
+  notes: string;
+}
+
+export interface AiWeightTrackingSummary {
+  latestWeightKg: number | null;
+  latestDate: string | null;
+  rollingAvg7d: number | null;
+  weeklyDeltaKg: number | null;
+  minWeightKg: number | null;
+  maxWeightKg: number | null;
+  recentLogs: AiWeightLogEntrySummary[];
+}
+
 export interface AiDietSnapshot {
   generatedAt: string;
+  activeDietName: string | null;
+  templatesCount: number;
+  profile?: AiProfileSummary;
+  weightTracking?: AiWeightTrackingSummary;
   goals: {
     bodyWeightKg: number;
     targetKcal: number;

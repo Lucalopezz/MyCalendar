@@ -260,6 +260,122 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_diet_meal_items_meal ON diet_meal_items(meal_id);
     `,
   },
+  {
+    version: 4,
+    name: '004_vigente_layers_diet_evolution',
+    sql: `
+      -- Issue #5: Camadas de escalabilidade de volume dentro do mesmo plano de treino
+      ALTER TABLE workout_plans ADD COLUMN active_layer_id TEXT;
+
+      CREATE TABLE IF NOT EXISTS workout_plan_layers (
+        id TEXT PRIMARY KEY,
+        plan_id TEXT NOT NULL REFERENCES workout_plans(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE INDEX IF NOT EXISTS idx_workout_plan_layers_plan ON workout_plan_layers(plan_id);
+
+      CREATE TABLE IF NOT EXISTS workout_layer_items (
+        id TEXT PRIMARY KEY,
+        layer_id TEXT NOT NULL REFERENCES workout_plan_layers(id) ON DELETE CASCADE,
+        session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+        action TEXT NOT NULL CHECK (action IN ('add_exercise', 'add_sets')),
+        session_exercise_id TEXT REFERENCES workout_session_exercises(id) ON DELETE CASCADE,
+        exercise_id TEXT REFERENCES exercises(id) ON DELETE CASCADE,
+        sets_delta INTEGER NOT NULL DEFAULT 1,
+        rep_range TEXT NOT NULL DEFAULT '8-12',
+        base_load_kg REAL,
+        rest_seconds INTEGER NOT NULL DEFAULT 90,
+        notes TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_workout_layer_items_layer ON workout_layer_items(layer_id);
+
+      -- Issue #6: Dieta vigente (ativa) e rótulo da etapa atual
+      ALTER TABLE diet_templates ADD COLUMN active INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE diet_templates ADD COLUMN current_stage_label TEXT NOT NULL DEFAULT '';
+
+      -- Issue #7: Refeições equivalentes (substitutivas) dentro da mesma dieta
+      CREATE TABLE IF NOT EXISTS diet_meal_alternatives (
+        id TEXT PRIMARY KEY,
+        meal_id TEXT NOT NULL REFERENCES diet_meals(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_diet_meal_alternatives_meal ON diet_meal_alternatives(meal_id);
+
+      CREATE TABLE IF NOT EXISTS diet_meal_alternative_items (
+        id TEXT PRIMARY KEY,
+        alternative_id TEXT NOT NULL REFERENCES diet_meal_alternatives(id) ON DELETE CASCADE,
+        item_type TEXT NOT NULL CHECK (item_type IN ('food', 'recipe')),
+        food_id TEXT REFERENCES foods(id) ON DELETE RESTRICT,
+        recipe_id TEXT REFERENCES recipes(id) ON DELETE RESTRICT,
+        grams REAL NOT NULL,
+        servings REAL,
+        notes TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_diet_meal_alt_items_alt ON diet_meal_alternative_items(alternative_id);
+
+      -- Issue #8: Histórico / timeline de progressões dentro da mesma dieta
+      CREATE TABLE IF NOT EXISTS diet_template_revisions (
+        id TEXT PRIMARY KEY,
+        template_id TEXT NOT NULL REFERENCES diet_templates(id) ON DELETE CASCADE,
+        version_number INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '',
+        snapshot_json TEXT NOT NULL,
+        totals_kcal REAL NOT NULL DEFAULT 0,
+        totals_protein_g REAL NOT NULL DEFAULT 0,
+        totals_carbs_g REAL NOT NULL DEFAULT 0,
+        totals_fat_g REAL NOT NULL DEFAULT 0,
+        totals_fiber_g REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_diet_template_revisions_tpl ON diet_template_revisions(template_id, version_number);
+    `,
+  },
+  {
+    version: 5,
+    name: '005_user_profile_mifflin',
+    sql: `
+      CREATE TABLE IF NOT EXISTS user_profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT NOT NULL DEFAULT '',
+        sex TEXT NOT NULL DEFAULT 'male' CHECK (sex IN ('male', 'female')),
+        age INTEGER NOT NULL DEFAULT 22,
+        height_cm REAL NOT NULL DEFAULT 175,
+        activity_factor REAL NOT NULL DEFAULT 1.55,
+        goal_mode TEXT NOT NULL DEFAULT 'maintenance',
+        weekly_workouts INTEGER NOT NULL DEFAULT 4,
+        weekly_cardio_sessions INTEGER NOT NULL DEFAULT 2,
+        daily_steps INTEGER NOT NULL DEFAULT 7500,
+        updated_at TEXT NOT NULL
+      );
+
+      INSERT OR IGNORE INTO user_profile
+        (id, name, sex, age, height_cm, activity_factor, goal_mode, weekly_workouts, weekly_cardio_sessions, daily_steps, updated_at)
+      VALUES
+        (1, '', 'male', 22, 175, 1.55, 'maintenance', 4, 2, 7500, datetime('now'));
+    `,
+  },
+  {
+    version: 6,
+    name: '006_weight_logs',
+    sql: `
+      CREATE TABLE IF NOT EXISTS weight_logs (
+        id TEXT PRIMARY KEY,
+        log_date TEXT NOT NULL,
+        weight_kg REAL,
+        fasting INTEGER NOT NULL DEFAULT 1,
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(log_date ASC, created_at ASC);
+    `,
+  },
 ];
 
 /**

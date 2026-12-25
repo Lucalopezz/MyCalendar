@@ -1,9 +1,11 @@
 import {
   CreateExerciseSchema,
+  CreateWorkoutLayerSchema,
   CreateWorkoutPlanSchema,
   CreateWorkoutSessionSchema,
   UpdateExerciseSchema,
   UpdateMuscleTargetsSchema,
+  UpdateWorkoutLayerSchema,
   UpdateWorkoutPlanSchema,
   UpdateWorkoutSessionSchema,
 } from '@meu-espaco/shared';
@@ -69,8 +71,11 @@ export class WorkoutsController {
     sendJson(res, 200, this.service.getPlan(params.id));
   };
 
-  getPlanVolume = ({ res, params }: RouteContext): void => {
-    sendJson(res, 200, this.service.getPlanVolume(params.id));
+  getPlanVolume = ({ res, params, url }: RouteContext): void => {
+    const layerIdParam = url.searchParams.get('layerId');
+    const layerId =
+      layerIdParam === null ? undefined : layerIdParam === 'base' || layerIdParam === '' ? null : layerIdParam;
+    sendJson(res, 200, this.service.getPlanVolume(params.id, layerId));
   };
 
   createPlan = async ({ req, res }: RouteContext): Promise<void> => {
@@ -118,5 +123,25 @@ export class WorkoutsController {
     this.service.deleteSession(params.sessionId);
     this.onWrite('workouts', 'session-delete');
     sendJson(res, 200, { deleted: params.sessionId });
+  };
+
+  createLayer = async ({ req, res, params }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, CreateWorkoutLayerSchema);
+    const created = this.service.createLayer(params.planId, body);
+    this.onWrite('workouts', 'layer-create');
+    sendJson(res, 201, created);
+  };
+
+  updateLayer = async ({ req, res, params }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, UpdateWorkoutLayerSchema);
+    const updated = this.service.updateLayer(params.layerId, body);
+    this.onWrite('workouts', 'layer-update');
+    sendJson(res, 200, updated);
+  };
+
+  deleteLayer = ({ res, params }: RouteContext): void => {
+    this.service.deleteLayer(params.layerId);
+    this.onWrite('workouts', 'layer-delete');
+    sendJson(res, 200, { deleted: params.layerId });
   };
 }
