@@ -561,6 +561,7 @@ export class WorkoutsRepository {
       base_load_kg: number | null;
       rest_seconds: number;
       notes: string;
+      insert_position: number | null;
       sort_order: number;
     }>;
 
@@ -581,6 +582,7 @@ export class WorkoutsRepository {
         baseLoadKg: i.base_load_kg === null ? null : Number(i.base_load_kg),
         restSeconds: Number(i.rest_seconds),
         notes: i.notes,
+        insertPosition: i.insert_position === null || i.insert_position === undefined ? null : Number(i.insert_position),
         sortOrder: Number(i.sort_order),
         exercise: i.exercise_id ? exercisesMap.get(i.exercise_id) : undefined,
       })),
@@ -601,8 +603,8 @@ export class WorkoutsRepository {
 
       const insItem = this.db.prepare(
         `INSERT INTO workout_layer_items
-         (id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, insert_position, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       layer.items.forEach((item, idx) => {
         insItem.run(
@@ -617,6 +619,7 @@ export class WorkoutsRepository {
           item.baseLoadKg,
           item.restSeconds,
           item.notes,
+          item.insertPosition ?? null,
           idx
         );
       });
@@ -648,8 +651,8 @@ export class WorkoutsRepository {
         this.db.prepare('DELETE FROM workout_layer_items WHERE layer_id = ?').run(layerId);
         const insItem = this.db.prepare(
           `INSERT INTO workout_layer_items
-           (id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           (id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, insert_position, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         patch.items.forEach((item, idx) => {
           insItem.run(
@@ -664,6 +667,7 @@ export class WorkoutsRepository {
             item.baseLoadKg,
             item.restSeconds,
             item.notes,
+            item.insertPosition ?? null,
             idx
           );
         });
@@ -683,6 +687,15 @@ export class WorkoutsRepository {
     withTransaction(this.db, () => {
       this.db
         .prepare('UPDATE workout_plans SET active_layer_id = NULL WHERE active_layer_id = ?')
+        .run(layerId);
+      // Remove ajustes em camadas posteriores que apontavam para exercícios introduzidos por esta camada.
+      this.db
+        .prepare(
+          `DELETE FROM workout_layer_items
+           WHERE session_exercise_id IN (
+             SELECT id FROM workout_layer_items WHERE layer_id = ?
+           )`
+        )
         .run(layerId);
       this.db.prepare('DELETE FROM workout_plan_layers WHERE id = ?').run(layerId);
       this.db
@@ -721,6 +734,7 @@ export class WorkoutsRepository {
       base_load_kg: number | null;
       rest_seconds: number;
       notes: string;
+      insert_position: number | null;
       sort_order: number;
     }>;
 
@@ -738,6 +752,7 @@ export class WorkoutsRepository {
         baseLoadKg: i.base_load_kg === null ? null : Number(i.base_load_kg),
         restSeconds: Number(i.rest_seconds),
         notes: i.notes,
+        insertPosition: i.insert_position === null || i.insert_position === undefined ? null : Number(i.insert_position),
         sortOrder: Number(i.sort_order),
         exercise: i.exercise_id ? exercisesMap.get(i.exercise_id) : undefined,
       });

@@ -46,21 +46,31 @@ export function applyVolumeLayersToPlan(
           }
         }
       } else if (item.action === 'add_exercise' && item.exerciseId) {
-        session.exercises.push({
+        const addedExercise = {
           id: item.id,
           exerciseId: item.exerciseId,
           sets: Math.max(1, item.setsDelta),
           repRange: item.repRange || '8-12',
           baseLoadKg: item.baseLoadKg ?? null,
           restSeconds: item.restSeconds ?? 90,
-          notes: item.notes
-            ? `[${layer.name}] ${item.notes}`
-            : `[${layer.name}]`,
+          notes: item.notes ? `[${layer.name}] ${item.notes}` : `[${layer.name}]`,
           sortOrder: session.exercises.length,
           exercise: item.exercise,
-        });
+        };
+        if (item.insertPosition !== null && item.insertPosition !== undefined) {
+          const pos = Math.max(0, Math.min(session.exercises.length, item.insertPosition));
+          session.exercises.splice(pos, 0, addedExercise);
+        } else {
+          session.exercises.push(addedExercise);
+        }
       }
     }
+  }
+
+  for (const session of sessions) {
+    session.exercises.forEach((ex, idx) => {
+      ex.sortOrder = idx;
+    });
   }
 
   return {

@@ -376,6 +376,40 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_weight_logs_date ON weight_logs(log_date ASC, created_at ASC);
     `,
   },
+  {
+    version: 7,
+    name: '007_workout_layer_insert_position',
+    sql: `
+      -- Recria workout_layer_items adicionando insert_position (issue #11) e permitindo
+      -- que session_exercise_id aponte tanto para exercícios da base quanto para exercícios
+      -- adicionados por camadas anteriores (issue #12).
+      CREATE TABLE workout_layer_items_v7 (
+        id TEXT PRIMARY KEY,
+        layer_id TEXT NOT NULL REFERENCES workout_plan_layers(id) ON DELETE CASCADE,
+        session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+        action TEXT NOT NULL CHECK (action IN ('add_exercise', 'add_sets')),
+        session_exercise_id TEXT,
+        exercise_id TEXT REFERENCES exercises(id) ON DELETE CASCADE,
+        sets_delta INTEGER NOT NULL DEFAULT 1,
+        rep_range TEXT NOT NULL DEFAULT '8-12',
+        base_load_kg REAL,
+        rest_seconds INTEGER NOT NULL DEFAULT 90,
+        notes TEXT NOT NULL DEFAULT '',
+        insert_position INTEGER,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+
+      INSERT INTO workout_layer_items_v7
+        (id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, insert_position, sort_order)
+      SELECT
+        id, layer_id, session_id, action, session_exercise_id, exercise_id, sets_delta, rep_range, base_load_kg, rest_seconds, notes, NULL, sort_order
+      FROM workout_layer_items;
+
+      DROP TABLE workout_layer_items;
+      ALTER TABLE workout_layer_items_v7 RENAME TO workout_layer_items;
+      CREATE INDEX IF NOT EXISTS idx_workout_layer_items_layer ON workout_layer_items(layer_id);
+    `,
+  },
 ];
 
 /**

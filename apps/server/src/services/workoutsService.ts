@@ -196,7 +196,8 @@ export class WorkoutsService {
     }
 
     const layerIdMap = new Map<string, string>();
-    for (const layer of orig.layers) {
+    const sortedOrigLayers = [...orig.layers].sort((a, b) => a.sortOrder - b.sortOrder);
+    for (const layer of sortedOrigLayers) {
       const newLayerId = makeId('wpl');
       layerIdMap.set(layer.id, newLayerId);
       this.repo.createLayer(newPlanId, {
@@ -205,21 +206,27 @@ export class WorkoutsService {
         description: layer.description,
         items: layer.items
           .filter((item) => sessionIdMap.has(item.sessionId))
-          .map((item, idx) => ({
-            id: makeId('wli'),
-            sessionId: sessionIdMap.get(item.sessionId)!,
-            action: item.action,
-            sessionExerciseId: item.sessionExerciseId
-              ? (sessionExerciseIdMap.get(item.sessionExerciseId) ?? null)
-              : null,
-            exerciseId: item.exerciseId,
-            setsDelta: item.setsDelta,
-            repRange: item.repRange,
-            baseLoadKg: item.baseLoadKg,
-            restSeconds: item.restSeconds,
-            notes: item.notes,
-            sortOrder: idx,
-          })),
+          .map((item, idx) => {
+            const newItemId = makeId('wli');
+            // Mapeia também itens `add_exercise` para que camadas posteriores que ajustem séries deles preservem o vínculo.
+            sessionExerciseIdMap.set(item.id, newItemId);
+            return {
+              id: newItemId,
+              sessionId: sessionIdMap.get(item.sessionId)!,
+              action: item.action,
+              sessionExerciseId: item.sessionExerciseId
+                ? (sessionExerciseIdMap.get(item.sessionExerciseId) ?? null)
+                : null,
+              exerciseId: item.exerciseId,
+              setsDelta: item.setsDelta,
+              repRange: item.repRange,
+              baseLoadKg: item.baseLoadKg,
+              restSeconds: item.restSeconds,
+              notes: item.notes,
+              insertPosition: item.insertPosition ?? null,
+              sortOrder: idx,
+            };
+          }),
       });
     }
 
@@ -287,12 +294,15 @@ export class WorkoutsService {
 
   /**
    * Cria uma camada de escalabilidade de volume dentro de um plano existente,
-   * validando que todos os ajustes referenciem sessões e exercícios válidos do plano.
+   * validando ajustes sobre o estado acumulado da camada anterior (Camada 2 → Camada 3...).
    */
   createLayer(planId: string, input: CreateWorkoutLayerInput): WorkoutVolumeLayer {
     const plan = this.repo.getPlanById(planId);
     if (!plan) throw notFound('Plano de treino não encontrado.');
-    const items = this.normalizeLayerItems(plan, input.items ?? []);
+    const sortedLayers = [...plan.layers].sort((a, b) => a.sortOrder - b.sortOrder);
+    const previousLayerId = sortedLayers[sortedLayers.length - 1]?.id ?? null;
+    const referencePlan = applyVolumeLayersToPlan(plan, previousLayerId);
+    const items = this.normalizeLayerItems(referencePlan, input.items ?? []);
     return this.repo.createLayer(planId, {
       id: makeId('wpl'),
       name: input.name.trim(),
@@ -302,7 +312,8 @@ export class WorkoutsService {
   }
 
   /**
-   * Atualiza nome, descrição, ordem ou ajustes de uma camada de volume existente.
+   * Atualiza nome, descrição, ordem ou ajustes de uma camada de volume existente,
+   * validando referências contra o estado acumulado da camada imediatamente anterior.
    */
   updateLayer(layerId: string, patch: UpdateWorkoutLayerInput): WorkoutVolumeLayer {
     const existing = this.repo.getLayerById(layerId);
@@ -310,7 +321,11 @@ export class WorkoutsService {
     const plan = this.repo.getPlanById(existing.planId);
     if (!plan) throw notFound('Plano de treino não encontrado.');
 
-    const items = patch.items ? this.normalizeLayerItems(plan, patch.items) : undefined;
+    const sortedLayers = [...plan.layers].sort((a, b) => a.sortOrder - b.sortOrder);
+    const curIdx = sortedLayers.findIndex((l) => l.id === existing.id);
+    const previousLayerId = curIdx > 0 ? sortedLayers[curIdx - 1].id : null;
+    const referencePlan = applyVolumeLayersToPlan(plan, previousLayerId);
+    const items = patch.items ? this.normalizeLayerItems(referencePlan, patch.items) : undefined;
     const updated = this.repo.updateLayer(layerId, {
       name: patch.name !== undefined ? patch.name.trim() : undefined,
       description: patch.description !== undefined ? patch.description.trim() : undefined,
@@ -386,6 +401,7 @@ export class WorkoutsService {
           baseLoadKg: null,
           restSeconds: item.restSeconds ?? 90,
           notes: (item.notes ?? '').trim(),
+          insertPosition: null,
           sortOrder: item.sortOrder ?? idx,
         };
       }
@@ -404,6 +420,7 @@ export class WorkoutsService {
         baseLoadKg: item.baseLoadKg ?? null,
         restSeconds: item.restSeconds ?? 90,
         notes: (item.notes ?? '').trim(),
+        insertPosition: item.insertPosition ?? null,
         sortOrder: item.sortOrder ?? idx,
       };
     });

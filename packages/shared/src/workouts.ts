@@ -131,6 +131,7 @@ export const WorkoutLayerItemSchema = z.object({
   baseLoadKg: z.number().min(0).nullable().default(null),
   restSeconds: z.number().int().min(0).max(600).default(90),
   notes: z.string().default(''),
+  insertPosition: z.number().int().min(0).nullable().default(null),
   sortOrder: z.number().int().default(0),
   exercise: ExerciseSchema.optional(),
 });
@@ -147,6 +148,7 @@ export const UpsertWorkoutLayerItemSchema = z.object({
   baseLoadKg: z.number().min(0).nullable().optional().default(null),
   restSeconds: z.number().int().min(0).max(600).optional().default(90),
   notes: z.string().optional().default(''),
+  insertPosition: z.number().int().min(0).nullable().optional().default(null),
   sortOrder: z.number().int().optional(),
 });
 export type UpsertWorkoutLayerItemInput = z.input<typeof UpsertWorkoutLayerItemSchema>;
