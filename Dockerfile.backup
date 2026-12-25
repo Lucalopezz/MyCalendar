@@ -1,0 +1,22 @@
+FROM rclone/rclone:latest AS rclone-bin
+
+FROM node:24-alpine
+
+RUN apk add --no-cache bash tzdata ca-certificates
+COPY --from=rclone-bin /usr/local/bin/rclone /usr/local/bin/rclone
+
+WORKDIR /app
+COPY scripts/backup-gdrive.sh /app/scripts/backup-gdrive.sh
+COPY scripts/backup-cron-entrypoint.sh /app/scripts/backup-cron-entrypoint.sh
+RUN chmod +x /app/scripts/backup-gdrive.sh /app/scripts/backup-cron-entrypoint.sh
+
+ENV TZ=America/Sao_Paulo \
+    DATA_DIR=/app/data \
+    RCLONE_CONFIG=/config/rclone/rclone.conf \
+    RCLONE_REMOTE=gdrive \
+    RCLONE_DEST_DIR=Backups/meu-espaco \
+    RETENTION_DAYS=30 \
+    BACKUP_CRON="0 22 * * *" \
+    BACKUP_ON_START=false
+
+ENTRYPOINT ["/app/scripts/backup-cron-entrypoint.sh"]
