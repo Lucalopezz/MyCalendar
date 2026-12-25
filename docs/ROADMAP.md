@@ -32,7 +32,7 @@ Este documento registra a arquitetura definitiva e o plano de entregas do **Meu 
 - Shell de navegação principal por abas: **Calendário**, **Treinos**, **Dieta**.
 
 ### Etapa 2 — Módulo de Treinos (Planejamento e Volume)
-- **Foco:** planejamento e análise estrutural de volume semanal (não substitui app de registro ao vivo como Hevy).
+- **Foco:** planejamento e análise estrutural de volume semanal (complementar a apps de registro ao vivo de séries/cargas).
 - **Grupamentos musculares granulares (hipertrofia):** Peito, Dorsais, Upper Back / Trapézio, Deltóide Anterior, Deltóide Lateral, Deltóide Posterior, Bíceps, Tríceps, Antebraço, Quadríceps, Posterior de Coxa, Glúteos, Adutores, Panturrilha, Abdômen e Lombar — todos com **faixas-alvo semanais editáveis**.
 - **Catálogo de exercícios pré-populado:** lista consolidada do histórico de treinos (~119 exercícios entre já realizados e adicionais), sem dependência de imagens externas, com músculo primário (`1.0`), músculos secundários (`0.5` padrão, editável por exercício), carga base, séries e faixa de repetições.
 - **Planos / Divisões & Sessões:** criar, duplicar e comparar divisões (*Upper/Lower*, *ABC*, *Deload*) com sessões (*Treino A/B/C...*) alocadas na semana.
