@@ -233,6 +233,7 @@ export const DietTemplateSchema = z.object({
   visible: z.boolean().default(true),
   notes: z.string().default(''),
   currentStageLabel: z.string().default(''),
+  activeRevisionId: z.string().nullable().default(null),
   meals: z.array(DietMealSchema),
   totals: NutrientsSchema,
   perKg: DietPerKgSchema,
@@ -264,6 +265,7 @@ export const UpdateDietTemplateSchema = z.object({
   visible: z.boolean().optional(),
   notes: z.string().optional(),
   currentStageLabel: z.string().optional(),
+  activeRevisionId: z.string().nullable().optional(),
   meals: z.array(UpsertDietMealSchema).optional(),
 });
 export type UpdateDietTemplateInput = z.input<typeof UpdateDietTemplateSchema>;

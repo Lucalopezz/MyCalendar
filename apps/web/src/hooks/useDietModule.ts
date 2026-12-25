@@ -165,6 +165,22 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     [loadCore, toast]
   );
 
+  const handleSelectRevision = useCallback(
+    async (revisionId: string) => {
+      if (!activeTpl) return;
+      try {
+        const updated = await dietApi.updateTemplate(activeTpl.id, {
+          activeRevisionId: revisionId,
+        });
+        await loadCore();
+        toast(`Etapa ativa: ${updated.currentStageLabel || 'Selecionada'}`);
+      } catch (err) {
+        toast((err as Error).message, 'error');
+      }
+    },
+    [activeTpl, loadCore, toast]
+  );
+
   const handleCreateProgression = useCallback(
     async (payload: CreateDietProgressionInput) => {
       if (!activeTpl) return;
@@ -546,6 +562,7 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     mealModalOpen,
     setMealModalOpen,
     handleSetActiveDiet,
+    handleSelectRevision,
     handleCreateProgression,
     handleRestoreRevision,
     handleDeleteRevision,

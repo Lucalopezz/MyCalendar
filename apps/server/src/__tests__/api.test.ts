@@ -158,19 +158,50 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.equal(rec.data.totalGrams, 30);
     assert.equal(rec.data.perServing.proteinG, 27);
 
-    // Real 4 diet templates: Cutting 1 < Inc 1, Redistribuição < Inc 2
-    const tpls = await reqJson<Array<{ id: string; name: string; totals: { kcal: number; proteinG: number }; perKg: { proteinG: number } }>>('/api/diet/templates');
+    // Cutting 1 consolidada com 4 etapas graduais: Base -> Aumento 1 -> Redistribuição -> Aumento 2
+    const tpls = await reqJson<
+      Array<{
+        id: string;
+        name: string;
+        active: boolean;
+        activeRevisionId: string | null;
+        totals: { kcal: number; proteinG: number };
+        revisions: Array<{ id: string; label: string; totals: { kcal: number; proteinG: number } }>;
+      }>
+    >('/api/diet/templates');
     assert.equal(tpls.status, 200);
-    assert.equal(tpls.data.length, 4);
+    assert.equal(tpls.data.length, 1);
 
-    const cut1 = tpls.data.find((t) => t.id === 'dt_cutting_1')!;
-    const inc1 = tpls.data.find((t) => t.id === 'dt_cutting_inc1')!;
-    const redist = tpls.data.find((t) => t.id === 'dt_redist_prot')!;
-    const inc2 = tpls.data.find((t) => t.id === 'dt_inc2')!;
+    const cut1Tpl = tpls.data[0];
+    assert.equal(cut1Tpl.id, 'dt_cutting_1');
+    assert.equal(cut1Tpl.active, true);
+    assert.equal(cut1Tpl.revisions.length, 4);
 
-    assert.ok(inc1.totals.kcal > cut1.totals.kcal, 'Incremento 1 should have more kcal than Cutting 1');
-    assert.ok(inc2.totals.kcal > redist.totals.kcal, 'Incremento 2 should have more kcal than Redistribuição');
-    assert.ok(redist.totals.proteinG < inc1.totals.proteinG, 'Redistribuição adjusts protein downward vs Cutting 1 + Inc 1');
+    const [base, inc1, redist, inc2] = cut1Tpl.revisions;
+    assert.equal(base.label, 'Cutting 1 (Base)');
+    assert.equal(inc1.label, 'Aumento 1');
+    assert.equal(redist.label, 'Redistribuição de Proteína');
+    assert.equal(inc2.label, 'Aumento 2');
+
+    assert.ok(inc1.totals.kcal > base.totals.kcal, 'Aumento 1 should have more kcal than Cutting 1 Base');
+    assert.ok(inc2.totals.kcal > redist.totals.kcal, 'Aumento 2 should have more kcal than Redistribuição');
+    assert.ok(redist.totals.proteinG < inc1.totals.proteinG, 'Redistribuição adjusts protein downward vs Aumento 1');
+
+    // Troca direta de etapa ativa via activeRevisionId sem duplicar entradas na timeline
+    const switched = await reqJson<{
+      activeRevisionId: string | null;
+      currentStageLabel: string;
+      totals: { kcal: number };
+      revisions: unknown[];
+    }>('/api/diet/templates/dt_cutting_1', {
+      method: 'PATCH',
+      body: JSON.stringify({ activeRevisionId: redist.id }),
+    });
+    assert.equal(switched.status, 200);
+    assert.equal(switched.data.activeRevisionId, redist.id);
+    assert.equal(switched.data.currentStageLabel, 'Redistribuição de Proteína');
+    assert.equal(switched.data.totals.kcal, redist.totals.kcal);
+    assert.equal(switched.data.revisions.length, 4);
   });
 
   it('integrates calendar routines, real workout sessions and real diet templates per weekday', async () => {
@@ -180,7 +211,7 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
 
     const seg = overview.data.days.find((d) => d.dayKey === 'seg')!;
     assert.equal(seg.workoutSessionId, 'ws_ul_u1');
-    assert.equal(seg.dietTemplateId, 'dt_inc2');
+    assert.equal(seg.dietTemplateId, 'dt_cutting_1');
     assert.equal(seg.dietSource, 'routine_default');
 
     const updated = await reqJson<{ dietTemplate: { id: string } | null; dietSource: string }>('/api/integration/day/seg', {
@@ -211,9 +242,10 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     assert.ok(workoutsMd.includes('# Treinos — Meu Espaço'));
     assert.ok(workoutsMd.includes('Upper / Lower (Atual — Dez 2026)'));
 
-    const dietJson = await reqJson<{ templates: Array<{ name: string }> }>('/api/ai/diet');
+    const dietJson = await reqJson<{ templates: Array<{ name: string; revisionsTimeline: unknown[] }> }>('/api/ai/diet');
     assert.equal(dietJson.status, 200);
-    assert.equal(dietJson.data.templates.length, 4);
+    assert.equal(dietJson.data.templates.length, 1);
+    assert.equal(dietJson.data.templates[0].revisionsTimeline.length, 4);
 
     const contextMdRes = await fetch(`${baseUrl}/api/ai/context?format=markdown`);
     assert.equal(contextMdRes.status, 200);
@@ -515,7 +547,7 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
             itemType: i.itemType,
             foodId: i.foodId,
             recipeId: i.recipeId,
-            grams: idx === 1 && iIdx === 0 ? i.grams + 150 : i.grams,
+            grams: idx === 1 && iIdx === 0 ? i.grams + 300 : i.grams,
             servings: i.servings,
             notes: i.notes,
           })),
@@ -524,13 +556,12 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
     });
     assert.equal(prog.status, 201);
     assert.equal(prog.data.currentStageLabel, 'Aporte +150g carbo');
-    assert.equal(prog.data.revisions.length, 2);
-    assert.equal(prog.data.revisions[0].label, 'Fase base — Cutting 1');
-    assert.equal(prog.data.revisions[0].totals.kcal, kcalBeforeAlt);
+    assert.equal(prog.data.revisions.length, 5);
+    assert.equal(prog.data.revisions[0].label, 'Cutting 1 (Base)');
     assert.ok(prog.data.totals.kcal > kcalBeforeAlt);
-    assert.ok((prog.data.revisions[1].deltaFromPrevious?.kcal ?? 0) > 0);
+    assert.ok((prog.data.revisions[4].deltaFromPrevious?.kcal ?? 0) > 0);
 
-    // Restaurar Etapa #1 preserva o histórico (cria Etapa #3 com os macros originais)
+    // Restaurar Etapa #1 preserva o histórico (cria Etapa #6 com os macros da Base)
     const restored = await reqJson<{
       totals: { kcal: number };
       revisions: Array<{ versionNumber: number }>;
@@ -539,8 +570,15 @@ describe('Meu Espaço REST API (Calendar, Workouts, Diet & Integration)', () => 
       body: JSON.stringify({}),
     });
     assert.equal(restored.status, 200);
-    assert.equal(restored.data.totals.kcal, kcalBeforeAlt);
-    assert.equal(restored.data.revisions.length, 3);
+    assert.equal(restored.data.totals.kcal, prog.data.revisions[0].totals.kcal);
+    assert.equal(restored.data.revisions.length, 6);
+
+    // Restaura a etapa com opção equivalente para validar o Markdown da API de IA
+    const backToStageWithAlt = await reqJson('/api/diet/templates/dt_cutting_1', {
+      method: 'PATCH',
+      body: JSON.stringify({ activeRevisionId: prog.data.revisions[2].id }),
+    });
+    assert.equal(backToStageWithAlt.status, 200);
 
     // Confirma que equivalentes e timeline aparecem no Markdown da API de IA
     const aiDietMd = await (await fetch(`${baseUrl}/api/ai/diet.md?activeOnly=true`)).text();

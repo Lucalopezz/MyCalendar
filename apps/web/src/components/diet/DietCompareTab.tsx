@@ -165,6 +165,94 @@ export function DietCompareTab({ templates, goals }: DietCompareTabProps) {
           </tbody>
         </table>
       </div>
+
+      {/* Comparação cronológica das etapas internas das dietas com progressões */}
+      {templates
+        .filter((t) => t.revisions.length > 1)
+        .map((tpl) => (
+          <div key={`stages-${tpl.id}`} className="space-y-3 pt-2">
+            <div>
+              <h3 className="text-lg font-bold text-[var(--text)]">
+                Progressões graduais — {tpl.name}
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Cada etapa construída em cima da etapa anterior ({tpl.revisions.length} etapas).
+              </p>
+            </div>
+            <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+                    <th className="px-5 py-3 font-semibold">Etapa</th>
+                    <th className="px-4 py-3 font-semibold">Calorias (Δ etapa ant.)</th>
+                    <th className="px-4 py-3 font-semibold">Proteína</th>
+                    <th className="px-4 py-3 font-semibold">Carboidratos</th>
+                    <th className="px-4 py-3 font-semibold">Gorduras</th>
+                    <th className="px-4 py-3 font-semibold">Fibras</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-light)]">
+                  {tpl.revisions.map((rev, idx) => {
+                    const isActive = tpl.activeRevisionId === rev.id;
+                    const delta = rev.deltaFromPrevious?.kcal ?? null;
+                    return (
+                      <tr key={rev.id} className="hover:bg-[var(--bg-subtle)]/70">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2 font-semibold text-[var(--text)]">
+                            <span>
+                              {idx + 1}. {rev.label}
+                            </span>
+                            {isActive && (
+                              <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
+                                Ativa
+                              </span>
+                            )}
+                          </div>
+                          {rev.notes && (
+                            <div className="text-xs text-[var(--text-muted)]">{rev.notes}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          <strong className="text-[var(--text)]">{rev.totals.kcal} kcal</strong>
+                          {delta !== null && (
+                            <span
+                              className={`ml-1.5 text-xs font-semibold ${
+                                delta >= 0 ? 'text-[var(--primary)]' : 'text-[var(--warn)]'
+                              }`}
+                            >
+                              ({delta >= 0 ? `+${delta}` : delta})
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          <strong className="text-[#1a73e8]">{rev.totals.proteinG}g</strong>
+                          <span className="ml-1 text-xs text-[var(--text-muted)]">
+                            ({rev.perKg.proteinG}g/kg)
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          <strong className="text-[#c76b00]">{rev.totals.carbsG}g</strong>
+                          <span className="ml-1 text-xs text-[var(--text-muted)]">
+                            ({rev.perKg.carbsG}g/kg)
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          <strong className="text-[#7c3aed]">{rev.totals.fatG}g</strong>
+                          <span className="ml-1 text-xs text-[var(--text-muted)]">
+                            ({rev.perKg.fatG}g/kg)
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-[var(--text)]">
+                          {rev.totals.fiberG}g
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
     </div>
   );
 }

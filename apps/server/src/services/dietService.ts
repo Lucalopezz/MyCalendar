@@ -207,6 +207,7 @@ export class DietService {
         visible: input.visible !== false,
         notes: (input.notes ?? '').trim(),
         currentStageLabel: (input.currentStageLabel ?? '').trim(),
+        activeRevisionId: null,
         createdAt: now,
         updatedAt: now,
         meals,
@@ -224,6 +225,39 @@ export class DietService {
     if (!existing) throw notFound('Template de dieta não encontrado.');
     const now = new Date().toISOString();
     const recipesMap = new Map(this.listRecipes().map((r) => [r.id, r]));
+
+    // Troca direta de etapa/camada da dieta sem duplicar entradas na timeline.
+    if (
+      patch.activeRevisionId &&
+      patch.activeRevisionId !== existing.activeRevisionId &&
+      !patch.meals
+    ) {
+      const hydrated = this.getTemplate(id);
+      const targetRev = hydrated.revisions.find((r) => r.id === patch.activeRevisionId);
+      if (!targetRev) throw notFound('Etapa da dieta não encontrada.');
+      const stageMealsInput = this.hydratedMealsToUpsertInput(targetRev.meals);
+      const stageMeals = this.normalizeMealsInput(id, stageMealsInput, recipesMap, new Map());
+
+      this.repo.saveTemplate(
+        {
+          ...existing,
+          name: patch.name !== undefined ? patch.name.trim() : existing.name,
+          subtitle: patch.subtitle !== undefined ? patch.subtitle.trim() : existing.subtitle,
+          goalType: patch.goalType ?? existing.goalType,
+          color: patch.color ?? existing.color,
+          active: patch.active !== undefined ? patch.active : existing.active,
+          visible: patch.visible !== undefined ? patch.visible : existing.visible,
+          notes: patch.notes !== undefined ? patch.notes.trim() : existing.notes,
+          currentStageLabel: targetRev.label,
+          activeRevisionId: targetRev.id,
+          updatedAt: now,
+          meals: stageMeals,
+        },
+        true,
+        true
+      );
+      return this.getTemplate(id);
+    }
 
     const existingAltsMap = new Map(existing.meals.map((m) => [m.id, m.alternatives]));
     const meals = patch.meals
@@ -244,6 +278,8 @@ export class DietService {
           patch.currentStageLabel !== undefined
             ? patch.currentStageLabel.trim()
             : existing.currentStageLabel,
+        activeRevisionId:
+          patch.activeRevisionId !== undefined ? patch.activeRevisionId : existing.activeRevisionId,
         updatedAt: now,
         meals,
       },
@@ -251,7 +287,24 @@ export class DietService {
       Boolean(patch.meals)
     );
 
-    return this.getTemplate(id);
+    const updated = this.getTemplate(id);
+    // Mantém o snapshot da etapa ativa sincronizado quando o usuário edita refeições diretamente nela.
+    if (patch.meals && updated.activeRevisionId) {
+      const hasActiveRev = updated.revisions.some((r) => r.id === updated.activeRevisionId);
+      if (hasActiveRev) {
+        this.repo.updateRevisionSnapshot(id, updated.activeRevisionId, {
+          snapshotJson: JSON.stringify({ meals: updated.meals }),
+          totalsKcal: updated.totals.kcal,
+          totalsProteinG: updated.totals.proteinG,
+          totalsCarbsG: updated.totals.carbsG,
+          totalsFatG: updated.totals.fatG,
+          totalsFiberG: updated.totals.fiberG,
+        });
+        return this.getTemplate(id);
+      }
+    }
+
+    return updated;
   }
 
   /**
@@ -297,10 +350,12 @@ export class DietService {
       ? this.normalizeMealsInput(id, input.meals, recipesMap, existingAltsMap)
       : existingRaw.meals;
 
+    const newRevId = makeId('drev');
     this.repo.saveTemplate(
       {
         ...existingRaw,
         currentStageLabel: input.label.trim(),
+        activeRevisionId: newRevId,
         updatedAt: now,
         meals: nextMeals,
       },
@@ -310,7 +365,7 @@ export class DietService {
 
     const afterHydrated = this.getTemplate(id);
     this.repo.addRevision({
-      id: makeId('drev'),
+      id: newRevId,
       templateId: id,
       versionNumber: nextVersion,
       label: input.label.trim(),
@@ -325,6 +380,41 @@ export class DietService {
     });
 
     return this.getTemplate(id);
+  }
+
+  /**
+   * Converte refeições hidratadas de um snapshot da timeline para payload de gravação.
+   */
+  private hydratedMealsToUpsertInput(meals: DietTemplate['meals']): UpsertDietMealInput[] {
+    return meals.map((m, mIdx) => ({
+      name: m.name,
+      suggestedTime: m.suggestedTime,
+      notes: m.notes,
+      sortOrder: mIdx,
+      items: m.items.map((i, iIdx) => ({
+        itemType: i.itemType,
+        foodId: i.foodId,
+        recipeId: i.recipeId,
+        grams: i.grams,
+        servings: i.servings,
+        notes: i.notes,
+        sortOrder: iIdx,
+      })),
+      alternatives: (m.alternatives ?? []).map((alt, aIdx) => ({
+        name: alt.name,
+        notes: alt.notes,
+        sortOrder: aIdx,
+        items: alt.items.map((ai, aiIdx) => ({
+          itemType: ai.itemType,
+          foodId: ai.foodId,
+          recipeId: ai.recipeId,
+          grams: ai.grams,
+          servings: ai.servings,
+          notes: ai.notes,
+          sortOrder: aiIdx,
+        })),
+      })),
+    }));
   }
 
   /**
@@ -400,6 +490,7 @@ export class DietService {
         active: false,
         visible: true,
         currentStageLabel: '',
+        activeRevisionId: null,
         createdAt: now,
         updatedAt: now,
         revisions: [],

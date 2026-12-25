@@ -81,6 +81,7 @@ export interface RawDietTemplateRow {
   visible: boolean;
   notes: string;
   currentStageLabel: string;
+  activeRevisionId: string | null;
   createdAt: string;
   updatedAt: string;
   meals: RawDietMealRow[];
@@ -363,6 +364,7 @@ export class DietRepository {
       visible: number;
       notes: string;
       current_stage_label: string;
+      active_revision_id: string | null;
       created_at: string;
       updated_at: string;
     }>;
@@ -525,6 +527,7 @@ export class DietRepository {
       visible: Boolean(t.visible),
       notes: t.notes,
       currentStageLabel: t.current_stage_label ?? '',
+      activeRevisionId: t.active_revision_id ?? null,
       createdAt: t.created_at,
       updatedAt: t.updated_at,
       meals: mealsByTpl.get(t.id) ?? [],
@@ -546,7 +549,7 @@ export class DietRepository {
         this.db
           .prepare(
             `UPDATE diet_templates
-             SET name = ?, subtitle = ?, goal_type = ?, color = ?, active = ?, visible = ?, notes = ?, current_stage_label = ?, updated_at = ?
+             SET name = ?, subtitle = ?, goal_type = ?, color = ?, active = ?, visible = ?, notes = ?, current_stage_label = ?, active_revision_id = ?, updated_at = ?
              WHERE id = ?`
           )
           .run(
@@ -558,6 +561,7 @@ export class DietRepository {
             tpl.visible ? 1 : 0,
             tpl.notes,
             tpl.currentStageLabel,
+            tpl.activeRevisionId,
             tpl.updatedAt,
             tpl.id
           );
@@ -565,8 +569,8 @@ export class DietRepository {
         this.db
           .prepare(
             `INSERT INTO diet_templates
-             (id, name, subtitle, goal_type, color, active, visible, notes, current_stage_label, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             (id, name, subtitle, goal_type, color, active, visible, notes, current_stage_label, active_revision_id, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             tpl.id,
@@ -578,6 +582,7 @@ export class DietRepository {
             tpl.visible ? 1 : 0,
             tpl.notes,
             tpl.currentStageLabel,
+            tpl.activeRevisionId,
             tpl.createdAt,
             tpl.updatedAt
           );
@@ -664,11 +669,50 @@ export class DietRepository {
       );
   }
 
+  updateRevisionSnapshot(
+    templateId: string,
+    revisionId: string,
+    snapshot: {
+      snapshotJson: string;
+      totalsKcal: number;
+      totalsProteinG: number;
+      totalsCarbsG: number;
+      totalsFatG: number;
+      totalsFiberG: number;
+    }
+  ): void {
+    this.db
+      .prepare(
+        `UPDATE diet_template_revisions
+         SET snapshot_json = ?, totals_kcal = ?, totals_protein_g = ?, totals_carbs_g = ?, totals_fat_g = ?, totals_fiber_g = ?
+         WHERE id = ? AND template_id = ?`
+      )
+      .run(
+        snapshot.snapshotJson,
+        snapshot.totalsKcal,
+        snapshot.totalsProteinG,
+        snapshot.totalsCarbsG,
+        snapshot.totalsFatG,
+        snapshot.totalsFiberG,
+        revisionId,
+        templateId
+      );
+  }
+
   deleteRevision(templateId: string, revisionId: string): boolean {
-    const info = this.db
-      .prepare('DELETE FROM diet_template_revisions WHERE id = ? AND template_id = ?')
-      .run(revisionId, templateId);
-    return Number(info.changes) > 0;
+    let deleted = false;
+    withTransaction(this.db, () => {
+      this.db
+        .prepare(
+          'UPDATE diet_templates SET active_revision_id = NULL WHERE id = ? AND active_revision_id = ?'
+        )
+        .run(templateId, revisionId);
+      const info = this.db
+        .prepare('DELETE FROM diet_template_revisions WHERE id = ? AND template_id = ?')
+        .run(revisionId, templateId);
+      deleted = Number(info.changes) > 0;
+    });
+    return deleted;
   }
 
   deleteTemplate(id: string): boolean {
