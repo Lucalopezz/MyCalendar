@@ -7,7 +7,10 @@
     "dev": "tsc --watch -p tsconfig.json & node --watch dist/index.js",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test dist/__tests__/*.test.js"
+    "test": "node --test dist/__tests__/*.test.js dist/__tests__/unit/*.test.js dist/__tests__/integration/*.test.js",
+    "test:unit": "node --test dist/__tests__/unit/*.test.js",
+    "test:integration": "node --test dist/__tests__/integration/*.test.js",
+    "test:e2e": "node --test dist/__tests__/api.test.js"
   },
   "dependencies": {
     "@meu-espaco/shared": "workspace:*",
