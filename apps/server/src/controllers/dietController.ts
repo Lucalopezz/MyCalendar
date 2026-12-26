@@ -1,9 +1,11 @@
 import {
+  CreateDietFolderSchema,
   CreateDietProgressionSchema,
   CreateDietTemplateSchema,
   CreateFoodSchema,
   CreateRecipeSchema,
   RestoreDietRevisionSchema,
+  UpdateDietFolderSchema,
   UpdateDietTemplateSchema,
   UpdateFoodSchema,
   UpdateNutritionGoalsSchema,
@@ -93,6 +95,30 @@ export class DietController {
     const updated = this.service.updateGoals(body);
     this.onWrite('diet', 'goals-update');
     sendJson(res, 200, updated);
+  };
+
+  listFolders = ({ res }: RouteContext): void => {
+    sendJson(res, 200, this.service.listFolders());
+  };
+
+  createFolder = async ({ req, res }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, CreateDietFolderSchema);
+    const created = this.service.createFolder(body);
+    this.onWrite('diet', 'folder-create');
+    sendJson(res, 201, created);
+  };
+
+  updateFolder = async ({ req, res, params }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, UpdateDietFolderSchema);
+    const updated = this.service.updateFolder(params.id, body);
+    this.onWrite('diet', 'folder-update');
+    sendJson(res, 200, updated);
+  };
+
+  deleteFolder = ({ res, params }: RouteContext): void => {
+    this.service.deleteFolder(params.id);
+    this.onWrite('diet', 'folder-delete');
+    sendJson(res, 200, { deleted: params.id });
   };
 
   listTemplates = ({ res }: RouteContext): void => {

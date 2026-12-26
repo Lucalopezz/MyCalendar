@@ -1,14 +1,21 @@
 import type {
+  DietFolder,
   DietGoalType,
   Food,
   FoodSearchOptions,
   FoodSource,
   NutritionGoals,
+  UpdateDietFolderInput,
   UpdateNutritionGoalsInput,
 } from '@meu-espaco/shared';
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
 import { buildFtsPrefixQuery } from '../utils/fts.js';
+
+export interface CreateDietFolderRepoInput {
+  id: string;
+  name: string;
+}
 
 export interface RawRecipeIngredientRow {
   id: string;
@@ -82,6 +89,7 @@ export interface RawDietTemplateRow {
   notes: string;
   currentStageLabel: string;
   activeRevisionId: string | null;
+  folderId: string | null;
   createdAt: string;
   updatedAt: string;
   meals: RawDietMealRow[];
@@ -351,6 +359,86 @@ export class DietRepository {
     return this.getGoals();
   }
 
+  listFolders(): DietFolder[] {
+    const rows = this.db
+      .prepare('SELECT * FROM diet_folders ORDER BY sort_order ASC, LOWER(name) ASC, created_at ASC')
+      .all() as Array<{
+      id: string;
+      name: string;
+      sort_order: number;
+      created_at: string;
+      updated_at: string;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      sortOrder: Number(r.sort_order),
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  }
+
+  getFolderById(id: string): DietFolder | null {
+    const r = this.db.prepare('SELECT * FROM diet_folders WHERE id = ?').get(id) as
+      | {
+          id: string;
+          name: string;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        }
+      | undefined;
+    if (!r) return null;
+    return {
+      id: r.id,
+      name: r.name,
+      sortOrder: Number(r.sort_order),
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  }
+
+  createFolder(input: CreateDietFolderRepoInput): DietFolder {
+    const now = new Date().toISOString();
+    const maxRow = this.db
+      .prepare('SELECT COALESCE(MAX(sort_order), -1) as m FROM diet_folders')
+      .get() as { m: number };
+    this.db
+      .prepare(
+        'INSERT INTO diet_folders (id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(input.id, input.name, Number(maxRow.m) + 1, now, now);
+    return this.getFolderById(input.id)!;
+  }
+
+  updateFolder(id: string, patch: UpdateDietFolderInput): DietFolder | null {
+    const cur = this.getFolderById(id);
+    if (!cur) return null;
+    const now = new Date().toISOString();
+    this.db
+      .prepare('UPDATE diet_folders SET name = ?, sort_order = ?, updated_at = ? WHERE id = ?')
+      .run(
+        patch.name !== undefined ? patch.name : cur.name,
+        patch.sortOrder !== undefined ? patch.sortOrder : cur.sortOrder,
+        now,
+        id
+      );
+    return this.getFolderById(id);
+  }
+
+  /**
+   * Remove uma pasta de dietas mantendo todas as dietas existentes na raiz (`folder_id = NULL`).
+   */
+  deleteFolder(id: string): boolean {
+    let deleted = false;
+    withTransaction(this.db, () => {
+      this.db.prepare('UPDATE diet_templates SET folder_id = NULL WHERE folder_id = ?').run(id);
+      const info = this.db.prepare('DELETE FROM diet_folders WHERE id = ?').run(id);
+      deleted = Number(info.changes) > 0;
+    });
+    return deleted;
+  }
+
   listRawTemplates(): RawDietTemplateRow[] {
     const tplRows = this.db
       .prepare('SELECT * FROM diet_templates ORDER BY active DESC, created_at ASC')
@@ -365,6 +453,7 @@ export class DietRepository {
       notes: string;
       current_stage_label: string;
       active_revision_id: string | null;
+      folder_id: string | null;
       created_at: string;
       updated_at: string;
     }>;
@@ -528,6 +617,7 @@ export class DietRepository {
       notes: t.notes,
       currentStageLabel: t.current_stage_label ?? '',
       activeRevisionId: t.active_revision_id ?? null,
+      folderId: t.folder_id ?? null,
       createdAt: t.created_at,
       updatedAt: t.updated_at,
       meals: mealsByTpl.get(t.id) ?? [],
@@ -549,7 +639,7 @@ export class DietRepository {
         this.db
           .prepare(
             `UPDATE diet_templates
-             SET name = ?, subtitle = ?, goal_type = ?, color = ?, active = ?, visible = ?, notes = ?, current_stage_label = ?, active_revision_id = ?, updated_at = ?
+             SET name = ?, subtitle = ?, goal_type = ?, color = ?, active = ?, visible = ?, notes = ?, current_stage_label = ?, active_revision_id = ?, folder_id = ?, updated_at = ?
              WHERE id = ?`
           )
           .run(
@@ -562,6 +652,7 @@ export class DietRepository {
             tpl.notes,
             tpl.currentStageLabel,
             tpl.activeRevisionId,
+            tpl.folderId ?? null,
             tpl.updatedAt,
             tpl.id
           );
@@ -569,8 +660,8 @@ export class DietRepository {
         this.db
           .prepare(
             `INSERT INTO diet_templates
-             (id, name, subtitle, goal_type, color, active, visible, notes, current_stage_label, active_revision_id, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             (id, name, subtitle, goal_type, color, active, visible, notes, current_stage_label, active_revision_id, folder_id, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             tpl.id,
@@ -583,6 +674,7 @@ export class DietRepository {
             tpl.notes,
             tpl.currentStageLabel,
             tpl.activeRevisionId,
+            tpl.folderId ?? null,
             tpl.createdAt,
             tpl.updatedAt
           );

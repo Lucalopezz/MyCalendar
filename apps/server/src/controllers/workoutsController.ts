@@ -1,10 +1,12 @@
 import {
   CreateExerciseSchema,
+  CreateWorkoutFolderSchema,
   CreateWorkoutLayerSchema,
   CreateWorkoutPlanSchema,
   CreateWorkoutSessionSchema,
   UpdateExerciseSchema,
   UpdateMuscleTargetsSchema,
+  UpdateWorkoutFolderSchema,
   UpdateWorkoutLayerSchema,
   UpdateWorkoutPlanSchema,
   UpdateWorkoutSessionSchema,
@@ -60,6 +62,30 @@ export class WorkoutsController {
   deleteExercise = ({ res, params }: RouteContext): void => {
     this.service.deleteExercise(params.id);
     this.onWrite('workouts', 'exercise-delete');
+    sendJson(res, 200, { deleted: params.id });
+  };
+
+  listFolders = ({ res }: RouteContext): void => {
+    sendJson(res, 200, this.service.listFolders());
+  };
+
+  createFolder = async ({ req, res }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, CreateWorkoutFolderSchema);
+    const created = this.service.createFolder(body);
+    this.onWrite('workouts', 'folder-create');
+    sendJson(res, 201, created);
+  };
+
+  updateFolder = async ({ req, res, params }: RouteContext): Promise<void> => {
+    const body = await parseBody(req, UpdateWorkoutFolderSchema);
+    const updated = this.service.updateFolder(params.id, body);
+    this.onWrite('workouts', 'folder-update');
+    sendJson(res, 200, updated);
+  };
+
+  deleteFolder = ({ res, params }: RouteContext): void => {
+    this.service.deleteFolder(params.id);
+    this.onWrite('workouts', 'folder-delete');
     sendJson(res, 200, { deleted: params.id });
   };
 

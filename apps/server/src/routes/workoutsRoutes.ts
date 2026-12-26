@@ -11,6 +11,12 @@ export function registerWorkoutsRoutes(router: Router, ctrl: WorkoutsController)
   router.put('/api/workouts/exercises/:id', ctrl.updateExercise);
   router.delete('/api/workouts/exercises/:id', ctrl.deleteExercise);
 
+  router.get('/api/workouts/folders', ctrl.listFolders);
+  router.post('/api/workouts/folders', ctrl.createFolder);
+  router.patch('/api/workouts/folders/:id', ctrl.updateFolder);
+  router.put('/api/workouts/folders/:id', ctrl.updateFolder);
+  router.delete('/api/workouts/folders/:id', ctrl.deleteFolder);
+
   router.get('/api/workouts/plans', ctrl.listPlans);
   router.post('/api/workouts/plans', ctrl.createPlan);
   router.get('/api/workouts/plans/:id/volume', ctrl.getPlanVolume);
