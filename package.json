@@ -16,7 +16,10 @@
     "dev:web": "pnpm --filter @meu-espaco/web dev",
     "start": "node apps/server/dist/index.js",
     "typecheck": "pnpm build:shared && pnpm --filter @meu-espaco/server typecheck && pnpm --filter @meu-espaco/web typecheck",
-    "test": "pnpm build:shared && pnpm build:server && pnpm --filter @meu-espaco/server test"
+    "test:shared": "pnpm build:shared && pnpm --filter @meu-espaco/shared test",
+    "test:server": "pnpm build:shared && pnpm build:server && pnpm --filter @meu-espaco/server test",
+    "test:web": "pnpm build:shared && pnpm --filter @meu-espaco/web test",
+    "test": "pnpm test:shared && pnpm test:server && pnpm test:web"
   },
   "devDependencies": {
     "typescript": "^5.8.3"
