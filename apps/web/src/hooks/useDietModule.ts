@@ -1,5 +1,6 @@
 import type {
   CreateDietProgressionInput,
+  DietFolder,
   DietGoalType,
   DietTemplate,
   Food,
@@ -8,10 +9,11 @@ import type {
   UpdateNutritionGoalsInput,
   UpsertDietMealInput,
 } from '@meu-espaco/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveFoodPayload } from '../components/diet/FoodModal';
 import type { PickedDietItem } from '../components/diet/FoodPickerModal';
 import type { SaveRecipePayload } from '../components/diet/RecipeModal';
+import type { FolderModalEditingFolder, SaveFolderPayload } from '../components/ui/FolderModal';
 import { useToast } from '../components/ui/Toast';
 import { dietApi } from '../lib/api';
 import {
@@ -30,20 +32,39 @@ export interface SaveDietTemplatePayload {
   subtitle: string;
   goalType: DietGoalType;
   color: string;
+  folderId: string | null;
 }
 
 /**
- * Hook que encapsula o estado, carregamento em tempo real, busca FTS5 com debounce
+ * Resolve qual revisão (etapa) está salva como ativa em um template de dieta,
+ * caindo para a última revisão registrada quando `activeRevisionId` ainda não foi gravado.
+ */
+function getPersistedActiveRevisionId(tpl: DietTemplate | null): string | null {
+  if (!tpl || tpl.revisions.length === 0) return null;
+  if (tpl.activeRevisionId && tpl.revisions.some((r) => r.id === tpl.activeRevisionId)) {
+    return tpl.activeRevisionId;
+  }
+  return tpl.revisions[tpl.revisions.length - 1]?.id ?? null;
+}
+
+/**
+ * Hook que encapsula o estado, pastas de organização, pré-visualização local de etapas
+ * (sem alterar a dieta ativa até clicar em "Marcar como ativo"), busca FTS5 com debounce
  * e todas as operações de escrita do módulo de Dieta & Nutrição.
  */
 export function useDietModule({ syncTick }: UseDietModuleOptions) {
   const { toast } = useToast();
   const [subTab, setSubTab] = useState<DietTab>('templates');
+  const [folders, setFolders] = useState<DietFolder[]>([]);
   const [templates, setTemplates] = useState<DietTemplate[]>([]);
   const [selectedTplId, setSelectedTplId] = useState('');
+  const [viewedRevisionId, setViewedRevisionId] = useState<string | null>(null);
   const [goals, setGoals] = useState<NutritionGoals | null>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [foodSearch, setFoodSearch] = useState('');
   const [foodCategory, setFoodCategory] = useState('');
@@ -72,29 +93,47 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
   }>({ open: false, mealId: null, defaultName: '' });
   const [progressionModalOpen, setProgressionModalOpen] = useState(false);
   const [timelineModalOpen, setTimelineModalOpen] = useState(false);
-  const [tplModal, setTplModal] = useState<{ open: boolean; editing: DietTemplate | null }>({
+  const [tplModal, setTplModal] = useState<{
+    open: boolean;
+    editing: DietTemplate | null;
+    defaultFolderId: string | null;
+  }>({
     open: false,
     editing: null,
+    defaultFolderId: null,
   });
+  const [folderModal, setFolderModal] = useState<{
+    open: boolean;
+    editing: FolderModalEditingFolder | null;
+  }>({ open: false, editing: null });
   const [mealModalOpen, setMealModalOpen] = useState(false);
+
+  const initializedSelectionRef = useRef(false);
 
   const loadCore = useCallback(async () => {
     try {
-      const [t, g, r, cats] = await Promise.all([
+      const [f, t, g, r, cats] = await Promise.all([
+        dietApi.listFolders(),
         dietApi.listTemplates(),
         dietApi.getGoals(),
         dietApi.listRecipes(),
         dietApi.listFoodCategories(),
       ]);
+      setFolders(f);
       setTemplates(t);
       setGoals(g);
       setRecipes(r);
       setFoodCategories(cats);
-      setSelectedTplId((prev) =>
-        prev && t.some((x) => x.id === prev)
-          ? prev
-          : (t.find((x) => x.active)?.id ?? t[0]?.id ?? '')
-      );
+
+      const defaultTpl = t.find((x) => x.active) ?? t[0] ?? null;
+      setSelectedTplId((prev) => {
+        if (prev && t.some((x) => x.id === prev)) return prev;
+        if (defaultTpl) {
+          setViewedRevisionId(getPersistedActiveRevisionId(defaultTpl));
+        }
+        return defaultTpl?.id ?? '';
+      });
+      initializedSelectionRef.current = true;
     } catch (err) {
       toast(`Erro ao carregar dieta: ${(err as Error).message}`, 'error');
     } finally {
@@ -134,10 +173,75 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     [templates, selectedTplId]
   );
 
-  const simulatedDayPreview = useMemo(
-    () => computeSimulatedDayPreview(activeTpl, selectedAltByMeal),
-    [activeTpl, selectedAltByMeal]
+  const persistedActiveRevisionId = useMemo(
+    () => getPersistedActiveRevisionId(activeTpl),
+    [activeTpl]
   );
+
+  const resolvedViewedRevisionId = useMemo(() => {
+    if (!activeTpl || activeTpl.revisions.length === 0) return null;
+    if (viewedRevisionId && activeTpl.revisions.some((r) => r.id === viewedRevisionId)) {
+      return viewedRevisionId;
+    }
+    return persistedActiveRevisionId;
+  }, [activeTpl, viewedRevisionId, persistedActiveRevisionId]);
+
+  const isPreviewingOtherStage = useMemo(
+    () =>
+      Boolean(
+        activeTpl &&
+          activeTpl.revisions.length > 0 &&
+          resolvedViewedRevisionId !== persistedActiveRevisionId
+      ),
+    [activeTpl, resolvedViewedRevisionId, persistedActiveRevisionId]
+  );
+
+  const isCurrentSelectionActive = useMemo(
+    () => Boolean(activeTpl?.active && !isPreviewingOtherStage),
+    [activeTpl, isPreviewingOtherStage]
+  );
+
+  const displayedTpl = useMemo(() => {
+    if (!activeTpl) return null;
+    if (!isPreviewingOtherStage || !resolvedViewedRevisionId) return activeTpl;
+    const rev = activeTpl.revisions.find((r) => r.id === resolvedViewedRevisionId);
+    if (!rev) return activeTpl;
+    return {
+      ...activeTpl,
+      meals: rev.meals,
+      totals: rev.totals,
+      perKg: rev.perKg,
+      currentStageLabel: rev.label,
+    };
+  }, [activeTpl, isPreviewingOtherStage, resolvedViewedRevisionId]);
+
+  const simulatedDayPreview = useMemo(
+    () => computeSimulatedDayPreview(displayedTpl, selectedAltByMeal),
+    [displayedTpl, selectedAltByMeal]
+  );
+
+  /**
+   * Seleciona um template de dieta apenas para visualização (sem marcá-lo como ativo),
+   * posicionando a prévia na etapa salva daquela dieta.
+   */
+  const selectTemplate = useCallback(
+    (tplId: string) => {
+      setSelectedTplId(tplId);
+      setSelectedAltByMeal({});
+      const target = templates.find((t) => t.id === tplId) ?? null;
+      setViewedRevisionId(getPersistedActiveRevisionId(target));
+    },
+    [templates]
+  );
+
+  /**
+   * Seleciona uma etapa/progressão da dieta apenas para pré-visualização local,
+   * sem gravar alterações no banco até o usuário clicar em "Marcar como ativo".
+   */
+  const selectViewedRevision = useCallback((revisionId: string) => {
+    setViewedRevisionId(revisionId);
+    setSelectedAltByMeal({});
+  }, []);
 
   const saveTemplateMeals = useCallback(
     async (tpl: DietTemplate, nextMeals: UpsertDietMealInput[], toastMsg?: string) => {
@@ -152,40 +256,34 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     [loadCore, toast]
   );
 
-  const handleSetActiveDiet = useCallback(
-    async (tplId: string) => {
-      try {
-        await dietApi.updateTemplate(tplId, { active: true });
-        await loadCore();
-        toast('Dieta definida como vigente');
-      } catch (err) {
-        toast((err as Error).message, 'error');
-      }
-    },
-    [loadCore, toast]
-  );
-
-  const handleSelectRevision = useCallback(
-    async (revisionId: string) => {
-      if (!activeTpl) return;
-      try {
-        const updated = await dietApi.updateTemplate(activeTpl.id, {
-          activeRevisionId: revisionId,
-        });
-        await loadCore();
-        toast(`Etapa ativa: ${updated.currentStageLabel || 'Selecionada'}`);
-      } catch (err) {
-        toast((err as Error).message, 'error');
-      }
-    },
-    [activeTpl, loadCore, toast]
-  );
+  /**
+   * Marca explicitamente a dieta e a etapa atualmente visualizadas como ativas
+   * (vigentes) no banco de dados.
+   */
+  const handleMarkAsActive = useCallback(async () => {
+    if (!activeTpl) return;
+    try {
+      const updated = await dietApi.updateTemplate(activeTpl.id, {
+        active: true,
+        ...(resolvedViewedRevisionId && resolvedViewedRevisionId !== activeTpl.activeRevisionId
+          ? { activeRevisionId: resolvedViewedRevisionId }
+          : {}),
+      });
+      setViewedRevisionId(getPersistedActiveRevisionId(updated));
+      await loadCore();
+      const stageSuffix = updated.currentStageLabel ? ` (${updated.currentStageLabel})` : '';
+      toast(`Ativa: ${updated.name}${stageSuffix}`);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  }, [activeTpl, loadCore, resolvedViewedRevisionId, toast]);
 
   const handleCreateProgression = useCallback(
     async (payload: CreateDietProgressionInput) => {
       if (!activeTpl) return;
       try {
-        await dietApi.createProgression(activeTpl.id, payload);
+        const updated = await dietApi.createProgression(activeTpl.id, payload);
+        setViewedRevisionId(getPersistedActiveRevisionId(updated));
         await loadCore();
         toast(`Progressão "${payload.label}" registrada na timeline`);
       } catch (err) {
@@ -199,7 +297,8 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     async (revisionId: string) => {
       if (!activeTpl) return;
       try {
-        await dietApi.restoreRevision(activeTpl.id, revisionId);
+        const updated = await dietApi.restoreRevision(activeTpl.id, revisionId);
+        setViewedRevisionId(getPersistedActiveRevisionId(updated));
         await loadCore();
         toast('Etapa restaurada e registrada na timeline');
       } catch (err) {
@@ -213,14 +312,17 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     async (revisionId: string) => {
       if (!activeTpl) return;
       try {
-        await dietApi.deleteRevision(activeTpl.id, revisionId);
+        const updated = await dietApi.deleteRevision(activeTpl.id, revisionId);
+        if (viewedRevisionId === revisionId) {
+          setViewedRevisionId(getPersistedActiveRevisionId(updated));
+        }
         await loadCore();
         toast('Registro removido da timeline');
       } catch (err) {
         toast((err as Error).message, 'error');
       }
     },
-    [activeTpl, loadCore, toast]
+    [activeTpl, loadCore, toast, viewedRevisionId]
   );
 
   const handleAddAlternative = useCallback(
@@ -413,6 +515,7 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
             subtitle: payload.subtitle.trim(),
             goalType: payload.goalType,
             color: payload.color,
+            folderId: payload.folderId,
           });
           toast('Dieta atualizada');
         } else {
@@ -421,6 +524,7 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
             subtitle: payload.subtitle.trim(),
             goalType: payload.goalType,
             color: payload.color,
+            folderId: payload.folderId,
             meals: [
               { name: 'Refeição 1', suggestedTime: '07:10', items: [] },
               { name: 'Refeição 2', suggestedTime: '12:00', items: [] },
@@ -429,10 +533,59 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
             ],
           });
           setSelectedTplId(created.id);
+          setViewedRevisionId(getPersistedActiveRevisionId(created));
+          setSelectedAltByMeal({});
           toast(`Dieta "${created.name}" criada`);
         }
-        setTplModal({ open: false, editing: null });
+        setTplModal({ open: false, editing: null, defaultFolderId: null });
         await loadCore();
+      } catch (err) {
+        toast((err as Error).message, 'error');
+      }
+    },
+    [loadCore, toast]
+  );
+
+  const handleMoveTemplateToFolder = useCallback(
+    async (templateId: string, folderId: string | null) => {
+      try {
+        await dietApi.updateTemplate(templateId, { folderId });
+        await loadCore();
+        const folderName = folderId
+          ? (folders.find((f) => f.id === folderId)?.name ?? 'pasta')
+          : null;
+        toast(folderName ? `Movida para "${folderName}"` : 'Removida da pasta');
+      } catch (err) {
+        toast((err as Error).message, 'error');
+      }
+    },
+    [folders, loadCore, toast]
+  );
+
+  const handleSaveFolder = useCallback(
+    async (payload: SaveFolderPayload) => {
+      try {
+        if (payload.editingId) {
+          await dietApi.updateFolder(payload.editingId, { name: payload.name });
+          toast('Pasta renomeada');
+        } else {
+          await dietApi.createFolder({ name: payload.name });
+          toast(`Pasta "${payload.name}" criada`);
+        }
+        await loadCore();
+      } catch (err) {
+        toast((err as Error).message, 'error');
+      }
+    },
+    [loadCore, toast]
+  );
+
+  const handleDeleteFolder = useCallback(
+    async (folderId: string) => {
+      try {
+        await dietApi.deleteFolder(folderId);
+        await loadCore();
+        toast('Pasta excluída (dietas mantidas fora de pastas)');
       } catch (err) {
         toast((err as Error).message, 'error');
       }
@@ -446,6 +599,8 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
         const copy = await dietApi.duplicateTemplate(id);
         await loadCore();
         setSelectedTplId(copy.id);
+        setViewedRevisionId(getPersistedActiveRevisionId(copy));
+        setSelectedAltByMeal({});
         toast(`Template "${copy.name}" duplicado`);
       } catch (err) {
         toast((err as Error).message, 'error');
@@ -525,13 +680,24 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
   return {
     subTab,
     setSubTab,
+    folders,
     templates,
     selectedTplId,
-    setSelectedTplId,
+    selectTemplate,
     activeTpl,
+    displayedTpl,
+    persistedActiveRevisionId,
+    viewedRevisionId: resolvedViewedRevisionId,
+    selectViewedRevision,
+    isPreviewingOtherStage,
+    isCurrentSelectionActive,
     goals,
     recipes,
     loading,
+    sidebarOpen,
+    setSidebarOpen,
+    mobileSidebarOpen,
+    setMobileSidebarOpen,
     simulatedDayPreview,
     foodSearch,
     setFoodSearch,
@@ -559,10 +725,11 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     setTimelineModalOpen,
     tplModal,
     setTplModal,
+    folderModal,
+    setFolderModal,
     mealModalOpen,
     setMealModalOpen,
-    handleSetActiveDiet,
-    handleSelectRevision,
+    handleMarkAsActive,
     handleCreateProgression,
     handleRestoreRevision,
     handleDeleteRevision,
@@ -574,6 +741,9 @@ export function useDietModule({ syncTick }: UseDietModuleOptions) {
     handleUpdateItemAmount,
     handleDeleteMealItem,
     handleSaveTemplate,
+    handleMoveTemplateToFolder,
+    handleSaveFolder,
+    handleDeleteFolder,
     handleDuplicateTpl,
     handleDeleteTpl,
     handleSaveGoals,

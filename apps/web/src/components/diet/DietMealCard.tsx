@@ -4,6 +4,7 @@ import { ArrowLeftRight, Clock, Plus, Trash2 } from 'lucide-react';
 export interface DietMealCardProps {
   meal: DietMeal;
   selectedAlternativeId: string | null;
+  readOnly?: boolean;
   onSelectAlternative: (alternativeId: string | null) => void;
   onOpenAddAlternative: () => void;
   onOpenAddItem: (alternativeId: string | null) => void;
@@ -20,6 +21,7 @@ export interface DietMealCardProps {
 export function DietMealCard({
   meal,
   selectedAlternativeId,
+  readOnly = false,
   onSelectAlternative,
   onOpenAddAlternative,
   onOpenAddItem,
@@ -66,24 +68,26 @@ export function DietMealCard({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onOpenAddItem(activeAlt?.id ?? null)}
-            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Item
-          </button>
-          <button
-            type="button"
-            onClick={() => (activeAlt ? onDeleteAlternative(activeAlt.id) : onDeleteMeal())}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
-            title={activeAlt ? 'Remover opção equivalente' : 'Remover refeição'}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onOpenAddItem(activeAlt?.id ?? null)}
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Item
+            </button>
+            <button
+              type="button"
+              onClick={() => (activeAlt ? onDeleteAlternative(activeAlt.id) : onDeleteMeal())}
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+              title={activeAlt ? 'Remover opção equivalente' : 'Remover refeição'}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Barra de opções: Principal + Equivalentes/Substitutivas */}
@@ -117,14 +121,16 @@ export function DietMealCard({
             </button>
           );
         })}
-        <button
-          type="button"
-          onClick={onOpenAddAlternative}
-          className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-dashed border-[var(--border)] px-2 py-1 font-medium text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
-        >
-          <Plus className="h-3 w-3" />
-          <span>Equivalente</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={onOpenAddAlternative}
+            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-dashed border-[var(--border)] px-2 py-1 font-medium text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
+          >
+            <Plus className="h-3 w-3" />
+            <span>Equivalente</span>
+          </button>
+        )}
       </div>
 
       <div className="divide-y divide-[var(--border-light)] px-4 py-1">
@@ -156,30 +162,40 @@ export function DietMealCard({
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
-                <input
-                  type="number"
-                  min={item.itemType === 'recipe' ? 0.25 : 1}
-                  step={item.itemType === 'recipe' ? 0.25 : 5}
-                  defaultValue={item.itemType === 'recipe' ? (item.servings ?? 1) : item.grams}
-                  onBlur={(e) => {
-                    const v = Number(e.target.value);
-                    const cur = item.itemType === 'recipe' ? (item.servings ?? 1) : item.grams;
-                    if (v > 0 && v !== cur) {
-                      onUpdateItemAmount(item.id, v, activeAlt?.id ?? null);
-                    }
-                  }}
-                  className="min-h-[38px] w-18 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-center text-sm font-semibold tabular-nums text-[var(--text)]"
-                />
-                <span className="w-8 text-xs text-[var(--text-muted)]">
-                  {item.itemType === 'recipe' ? 'porç' : 'g'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onDeleteItem(item.id, activeAlt?.id ?? null)}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                {readOnly ? (
+                  <span className="rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--text)]">
+                    {item.itemType === 'recipe'
+                      ? `${item.servings ?? 1} porç`
+                      : `${item.grams} g`}
+                  </span>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      min={item.itemType === 'recipe' ? 0.25 : 1}
+                      step={item.itemType === 'recipe' ? 0.25 : 5}
+                      defaultValue={item.itemType === 'recipe' ? (item.servings ?? 1) : item.grams}
+                      onBlur={(e) => {
+                        const v = Number(e.target.value);
+                        const cur = item.itemType === 'recipe' ? (item.servings ?? 1) : item.grams;
+                        if (v > 0 && v !== cur) {
+                          onUpdateItemAmount(item.id, v, activeAlt?.id ?? null);
+                        }
+                      }}
+                      className="min-h-[38px] w-18 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-center text-sm font-semibold tabular-nums text-[var(--text)]"
+                    />
+                    <span className="w-8 text-xs text-[var(--text-muted)]">
+                      {item.itemType === 'recipe' ? 'porç' : 'g'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteItem(item.id, activeAlt?.id ?? null)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))
