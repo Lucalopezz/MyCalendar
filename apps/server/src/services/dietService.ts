@@ -1,14 +1,17 @@
 import type {
+  CreateDietFolderInput,
   CreateDietProgressionInput,
   CreateDietTemplateInput,
   CreateFoodInput,
   CreateRecipeInput,
+  DietFolder,
   DietTemplate,
   Food,
   FoodSearchOptions,
   NutritionGoals,
   Recipe,
   RestoreDietRevisionInput,
+  UpdateDietFolderInput,
   UpdateDietTemplateInput,
   UpdateFoodInput,
   UpdateNutritionGoalsInput,
@@ -167,6 +170,31 @@ export class DietService {
     return this.repo.updateGoals(patch);
   }
 
+  listFolders(): DietFolder[] {
+    return this.repo.listFolders();
+  }
+
+  createFolder(input: CreateDietFolderInput): DietFolder {
+    return this.repo.createFolder({
+      id: makeId('df'),
+      name: input.name.trim(),
+    });
+  }
+
+  updateFolder(id: string, patch: UpdateDietFolderInput): DietFolder {
+    const updated = this.repo.updateFolder(id, {
+      name: patch.name !== undefined ? patch.name.trim() : undefined,
+      sortOrder: patch.sortOrder,
+    });
+    if (!updated) throw notFound('Pasta de dietas não encontrada.');
+    return updated;
+  }
+
+  deleteFolder(id: string): void {
+    const ok = this.repo.deleteFolder(id);
+    if (!ok) throw notFound('Pasta de dietas não encontrada.');
+  }
+
   listTemplates(): DietTemplate[] {
     const foodsMap = this.repo.getAllFoodsMap();
     const recipesMap = new Map(
@@ -190,6 +218,9 @@ export class DietService {
   }
 
   createTemplate(input: CreateDietTemplateInput): DietTemplate {
+    if (input.folderId && !this.repo.getFolderById(input.folderId)) {
+      throw badRequest('Pasta de dietas selecionada não existe.');
+    }
     const now = new Date().toISOString();
     const id = makeId('dt');
     const recipesMap = new Map(this.listRecipes().map((r) => [r.id, r]));
@@ -208,6 +239,7 @@ export class DietService {
         notes: (input.notes ?? '').trim(),
         currentStageLabel: (input.currentStageLabel ?? '').trim(),
         activeRevisionId: null,
+        folderId: input.folderId ?? null,
         createdAt: now,
         updatedAt: now,
         meals,
@@ -223,8 +255,12 @@ export class DietService {
   updateTemplate(id: string, patch: UpdateDietTemplateInput): DietTemplate {
     const existing = this.repo.getRawTemplateById(id);
     if (!existing) throw notFound('Template de dieta não encontrado.');
+    if (patch.folderId && !this.repo.getFolderById(patch.folderId)) {
+      throw badRequest('Pasta de dietas selecionada não existe.');
+    }
     const now = new Date().toISOString();
     const recipesMap = new Map(this.listRecipes().map((r) => [r.id, r]));
+    const nextFolderId = patch.folderId !== undefined ? patch.folderId : existing.folderId;
 
     // Troca direta de etapa/camada da dieta sem duplicar entradas na timeline.
     if (
@@ -250,6 +286,7 @@ export class DietService {
           notes: patch.notes !== undefined ? patch.notes.trim() : existing.notes,
           currentStageLabel: targetRev.label,
           activeRevisionId: targetRev.id,
+          folderId: nextFolderId,
           updatedAt: now,
           meals: stageMeals,
         },
@@ -280,6 +317,7 @@ export class DietService {
             : existing.currentStageLabel,
         activeRevisionId:
           patch.activeRevisionId !== undefined ? patch.activeRevisionId : existing.activeRevisionId,
+        folderId: nextFolderId,
         updatedAt: now,
         meals,
       },

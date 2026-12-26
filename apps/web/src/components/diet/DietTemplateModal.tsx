@@ -1,4 +1,4 @@
-import type { DietGoalType, DietTemplate } from '@meu-espaco/shared';
+import type { DietFolder, DietGoalType, DietTemplate } from '@meu-espaco/shared';
 import { useEffect, useState } from 'react';
 import type { SaveDietTemplatePayload } from '../../hooks/useDietModule';
 import { DIET_GOAL_LABELS } from '../../lib/dietHelpers';
@@ -7,18 +7,29 @@ import { Modal } from '../ui/Modal';
 export interface DietTemplateModalProps {
   open: boolean;
   editing: DietTemplate | null;
+  folders: DietFolder[];
+  defaultFolderId?: string | null;
   onClose: () => void;
   onSave: (payload: SaveDietTemplatePayload) => Promise<void> | void;
 }
 
 /**
- * Modal de criação e edição dos metadados de um template de dieta.
+ * Modal de criação e edição dos metadados de um template de dieta,
+ * incluindo a escolha da pasta onde ele fica organizado.
  */
-export function DietTemplateModal({ open, editing, onClose, onSave }: DietTemplateModalProps) {
+export function DietTemplateModal({
+  open,
+  editing,
+  folders,
+  defaultFolderId = null,
+  onClose,
+  onSave,
+}: DietTemplateModalProps) {
   const [name, setName] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [goalType, setGoalType] = useState<DietGoalType>('cutting');
   const [color, setColor] = useState('#e67c00');
+  const [folderId, setFolderId] = useState<string>('');
 
   useEffect(() => {
     if (!open) return;
@@ -27,13 +38,15 @@ export function DietTemplateModal({ open, editing, onClose, onSave }: DietTempla
       setSubtitle(editing.subtitle);
       setGoalType(editing.goalType);
       setColor(editing.color);
+      setFolderId(editing.folderId ?? '');
     } else {
       setName('');
       setSubtitle('');
       setGoalType('cutting');
       setColor('#e67c00');
+      setFolderId(defaultFolderId ?? '');
     }
-  }, [open, editing]);
+  }, [open, editing, defaultFolderId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +57,7 @@ export function DietTemplateModal({ open, editing, onClose, onSave }: DietTempla
       subtitle: subtitle.trim(),
       goalType,
       color,
+      folderId: folderId || null,
     });
   };
 
@@ -104,6 +118,21 @@ export function DietTemplateModal({ open, editing, onClose, onSave }: DietTempla
             </div>
           </label>
         </div>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-secondary)]">
+          <span>Pasta</span>
+          <select
+            value={folderId}
+            onChange={(e) => setFolderId(e.target.value)}
+            className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+          >
+            <option value="">Sem pasta (raiz)</option>
+            {folders.map((folder) => (
+              <option key={folder.id} value={folder.id}>
+                {folder.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"

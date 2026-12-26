@@ -178,12 +178,33 @@ export const UpdateWorkoutLayerSchema = z.object({
 });
 export type UpdateWorkoutLayerInput = z.input<typeof UpdateWorkoutLayerSchema>;
 
+export const WorkoutFolderSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1),
+  sortOrder: z.number().int().default(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type WorkoutFolder = z.infer<typeof WorkoutFolderSchema>;
+
+export const CreateWorkoutFolderSchema = z.object({
+  name: z.string().trim().min(1),
+});
+export type CreateWorkoutFolderInput = z.input<typeof CreateWorkoutFolderSchema>;
+
+export const UpdateWorkoutFolderSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  sortOrder: z.number().int().optional(),
+});
+export type UpdateWorkoutFolderInput = z.input<typeof UpdateWorkoutFolderSchema>;
+
 export const WorkoutPlanSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1),
   subtitle: z.string().default(''),
   active: z.boolean().default(false),
   activeLayerId: z.string().nullable().default(null),
+  folderId: z.string().nullable().default(null),
   weekSchedule: z.record(z.string(), z.string().nullable()).default({}),
   sessions: z.array(WorkoutSessionSchema).default([]),
   layers: z.array(WorkoutVolumeLayerSchema).default([]),
@@ -197,6 +218,7 @@ export const CreateWorkoutPlanSchema = z.object({
   subtitle: z.string().optional().default(''),
   active: z.boolean().optional().default(false),
   activeLayerId: z.string().nullable().optional().default(null),
+  folderId: z.string().nullable().optional().default(null),
   weekSchedule: z.record(z.string(), z.string().nullable()).optional().default({}),
 });
 export type CreateWorkoutPlanInput = z.input<typeof CreateWorkoutPlanSchema>;
@@ -206,6 +228,7 @@ export const UpdateWorkoutPlanSchema = z.object({
   subtitle: z.string().optional(),
   active: z.boolean().optional(),
   activeLayerId: z.string().nullable().optional(),
+  folderId: z.string().nullable().optional(),
   weekSchedule: z.record(z.string(), z.string().nullable()).optional(),
 });
 export type UpdateWorkoutPlanInput = z.input<typeof UpdateWorkoutPlanSchema>;

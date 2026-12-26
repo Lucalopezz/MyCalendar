@@ -1,5 +1,6 @@
 import type {
   CreateExerciseInput,
+  CreateWorkoutFolderInput,
   CreateWorkoutLayerInput,
   CreateWorkoutPlanInput,
   CreateWorkoutSessionInput,
@@ -10,10 +11,12 @@ import type {
   SessionWithPlanName,
   UpdateExerciseInput,
   UpdateMuscleTargetsInput,
+  UpdateWorkoutFolderInput,
   UpdateWorkoutLayerInput,
   UpdateWorkoutPlanInput,
   UpdateWorkoutSessionInput,
   UpsertWorkoutLayerItemInput,
+  WorkoutFolder,
   WorkoutLayerItem,
   WorkoutPlan,
   WorkoutPlanWithVolume,
@@ -105,6 +108,31 @@ export class WorkoutsService {
     if (!ok) throw notFound('Exercício não encontrado.');
   }
 
+  listFolders(): WorkoutFolder[] {
+    return this.repo.listFolders();
+  }
+
+  createFolder(input: CreateWorkoutFolderInput): WorkoutFolder {
+    return this.repo.createFolder({
+      id: makeId('wf'),
+      name: input.name.trim(),
+    });
+  }
+
+  updateFolder(id: string, patch: UpdateWorkoutFolderInput): WorkoutFolder {
+    const updated = this.repo.updateFolder(id, {
+      name: patch.name !== undefined ? patch.name.trim() : undefined,
+      sortOrder: patch.sortOrder,
+    });
+    if (!updated) throw notFound('Pasta de treinos não encontrada.');
+    return updated;
+  }
+
+  deleteFolder(id: string): void {
+    const ok = this.repo.deleteFolder(id);
+    if (!ok) throw notFound('Pasta de treinos não encontrada.');
+  }
+
   listPlans(): WorkoutPlanWithVolume[] {
     const muscles = this.repo.listMuscleGroups();
     return this.repo.listPlans().map((p) => this.hydratePlanVolume(p, muscles));
@@ -125,18 +153,25 @@ export class WorkoutsService {
   }
 
   createPlan(input: CreateWorkoutPlanInput): WorkoutPlanWithVolume {
+    if (input.folderId && !this.repo.getFolderById(input.folderId)) {
+      throw badRequest('Pasta de treinos selecionada não existe.');
+    }
     const created = this.repo.createPlan({
       id: makeId('wp'),
       name: input.name.trim(),
       subtitle: (input.subtitle ?? '').trim(),
       active: Boolean(input.active),
       activeLayerId: input.activeLayerId ?? null,
+      folderId: input.folderId ?? null,
       weekSchedule: input.weekSchedule ?? {},
     });
     return this.getPlan(created.id);
   }
 
   updatePlan(id: string, patch: UpdateWorkoutPlanInput): WorkoutPlanWithVolume {
+    if (patch.folderId && !this.repo.getFolderById(patch.folderId)) {
+      throw badRequest('Pasta de treinos selecionada não existe.');
+    }
     if (patch.activeLayerId) {
       const plan = this.repo.getPlanById(id);
       if (!plan) throw notFound('Plano de treino não encontrado.');
@@ -165,6 +200,7 @@ export class WorkoutsService {
       subtitle: orig.subtitle,
       active: false,
       activeLayerId: null,
+      folderId: orig.folderId,
       weekSchedule: {},
     });
 

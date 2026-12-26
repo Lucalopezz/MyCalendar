@@ -72,8 +72,8 @@ function isValidCalendarDate(year: number, month: number, day: number): boolean 
  * Faz o parse de uma única linha no formato livre do usuário:
  * - `29/11 - 74.3`
  * - `02/12 - 74.7 - creatina`
- * - `18/12 - 75.3 - rodízio ontem, peso desceu??`
- * - `21/12 - nao pesei mas comi strogonoff e chocolate`
+ * - `18/12 - 75.3 - jantar fora ontem`
+ * - `21/12 - nao pesei mas houve refeicao livre`
  * Aceita separadores `-`, `–`, `—`, `;`, `|` e vírgula ou ponto decimal no peso.
  */
 export function parseWeightLogLine(

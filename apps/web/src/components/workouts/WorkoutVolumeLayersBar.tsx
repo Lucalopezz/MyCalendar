@@ -1,69 +1,112 @@
-import type { WorkoutVolumeLayer } from '@meu-espaco/shared';
-import { Layers, Pencil, Plus } from 'lucide-react';
+import type { PlanVolumeSummary, WorkoutVolumeLayer } from '@meu-espaco/shared';
+import { CheckCircle2, Layers, Pencil, Plus } from 'lucide-react';
 import type { WorkoutPlanWithVolume } from '../../lib/api';
 
 export interface WorkoutVolumeLayersBarProps {
   plan: WorkoutPlanWithVolume;
-  activeLayer: WorkoutVolumeLayer | null;
+  viewedLayerId: string | null;
+  viewedLayer: WorkoutVolumeLayer | null;
+  viewedVolume: PlanVolumeSummary;
+  isPreviewingOtherLayer: boolean;
   onSelectLayer: (layerId: string | null) => void;
   onEditLayer: (layer: WorkoutVolumeLayer) => void;
   onCreateLayer: () => void;
 }
 
 /**
- * Barra de seleção e edição das camadas de escalabilidade de volume dentro de um mesmo plano.
+ * Barra de pré-visualização e edição das camadas de escalabilidade de volume dentro
+ * de um mesmo plano. Clicar em uma camada apenas pré-visualiza o volume e as sessões
+ * sem alterar o treino ativo até o usuário acionar "Marcar como ativo".
  */
 export function WorkoutVolumeLayersBar({
   plan,
-  activeLayer,
+  viewedLayerId,
+  viewedLayer,
+  viewedVolume,
+  isPreviewingOtherLayer,
   onSelectLayer,
   onEditLayer,
   onCreateLayer,
 }: WorkoutVolumeLayersBarProps) {
   const deltaVsBase =
-    Math.round((plan.volume.totalDirectSets - plan.baseVolume.totalDirectSets) * 100) / 100;
+    Math.round((viewedVolume.totalDirectSets - plan.baseVolume.totalDirectSets) * 100) / 100;
+  const isBasePersistedActive = plan.active && plan.activeLayerId === null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Layers className="h-4 w-4 text-[var(--primary)]" />
-          <span className="text-sm font-bold text-[var(--text)]">
-            Camadas de volume desta rotina
-          </span>
-          {activeLayer && (
-            <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
-              +{deltaVsBase} séries/sem vs base
+    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Layers className="h-4 w-4 text-[var(--primary)]" />
+            <span className="text-sm font-bold text-[var(--text)]">
+              Camadas de volume desta rotina
+            </span>
+            {viewedLayer && (
+              <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)] tabular-nums">
+                {deltaVsBase >= 0 ? `+${deltaVsBase}` : deltaVsBase} séries/sem vs base
+              </span>
+            )}
+          </div>
+
+          {isPreviewingOtherLayer && (
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              Pré-visualizando — clique em <strong>Marcar como ativo</strong> para aplicar
             </span>
           )}
         </div>
+
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => onSelectLayer(null)}
-            className={`min-h-[36px] rounded-xl border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-              plan.activeLayerId === null
-                ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+              viewedLayerId === null
+                ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-2xs'
+                : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            Camada 1 — Base ({plan.baseVolume.totalDirectSets}s)
+            <span>Camada 1 — Base ({plan.baseVolume.totalDirectSets}s)</span>
+            {isBasePersistedActive && (
+              <span
+                className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  viewedLayerId === null
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[var(--success-soft)] text-[var(--success)]'
+                }`}
+              >
+                <CheckCircle2 className="h-2.5 w-2.5" />
+                Ativa
+              </span>
+            )}
           </button>
 
           {plan.layers.map((layer) => {
-            const isSelected = plan.activeLayerId === layer.id;
+            const isViewed = viewedLayerId === layer.id;
+            const isPersistedActive = plan.active && plan.activeLayerId === layer.id;
             return (
               <div key={layer.id} className="inline-flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => onSelectLayer(layer.id)}
-                  className={`min-h-[36px] rounded-xl border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                    isSelected
-                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    isViewed
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-2xs'
                       : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
-                  {layer.name}
+                  <span>{layer.name}</span>
+                  {isPersistedActive && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        isViewed
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[var(--success-soft)] text-[var(--success)]'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-2.5 w-2.5" />
+                      Ativa
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"

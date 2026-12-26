@@ -6,7 +6,9 @@ import type {
   MuscleRegion,
   SessionWithPlanName,
   UpdateMuscleTargetsInput,
+  UpdateWorkoutFolderInput,
   UpdateWorkoutPlanInput,
+  WorkoutFolder,
   WorkoutLayerAction,
   WorkoutLayerItem,
   WorkoutPlan,
@@ -17,12 +19,18 @@ import type {
 import type { Db } from '../db/index.js';
 import { withTransaction } from '../db/index.js';
 
+export interface CreateWorkoutFolderRepoInput {
+  id: string;
+  name: string;
+}
+
 export interface CreateWorkoutPlanRepoInput {
   id: string;
   name: string;
   subtitle: string;
   active: boolean;
   activeLayerId?: string | null;
+  folderId?: string | null;
   weekSchedule: Record<string, string | null>;
 }
 
@@ -260,6 +268,86 @@ export class WorkoutsRepository {
     return Number(info.changes) > 0;
   }
 
+  listFolders(): WorkoutFolder[] {
+    const rows = this.db
+      .prepare('SELECT * FROM workout_folders ORDER BY sort_order ASC, LOWER(name) ASC, created_at ASC')
+      .all() as Array<{
+      id: string;
+      name: string;
+      sort_order: number;
+      created_at: string;
+      updated_at: string;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      sortOrder: Number(r.sort_order),
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  }
+
+  getFolderById(id: string): WorkoutFolder | null {
+    const r = this.db.prepare('SELECT * FROM workout_folders WHERE id = ?').get(id) as
+      | {
+          id: string;
+          name: string;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        }
+      | undefined;
+    if (!r) return null;
+    return {
+      id: r.id,
+      name: r.name,
+      sortOrder: Number(r.sort_order),
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  }
+
+  createFolder(input: CreateWorkoutFolderRepoInput): WorkoutFolder {
+    const now = new Date().toISOString();
+    const maxRow = this.db
+      .prepare('SELECT COALESCE(MAX(sort_order), -1) as m FROM workout_folders')
+      .get() as { m: number };
+    this.db
+      .prepare(
+        'INSERT INTO workout_folders (id, name, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(input.id, input.name, Number(maxRow.m) + 1, now, now);
+    return this.getFolderById(input.id)!;
+  }
+
+  updateFolder(id: string, patch: UpdateWorkoutFolderInput): WorkoutFolder | null {
+    const cur = this.getFolderById(id);
+    if (!cur) return null;
+    const now = new Date().toISOString();
+    this.db
+      .prepare('UPDATE workout_folders SET name = ?, sort_order = ?, updated_at = ? WHERE id = ?')
+      .run(
+        patch.name !== undefined ? patch.name : cur.name,
+        patch.sortOrder !== undefined ? patch.sortOrder : cur.sortOrder,
+        now,
+        id
+      );
+    return this.getFolderById(id);
+  }
+
+  /**
+   * Remove uma pasta de treinos mantendo todos os planos existentes na raiz (`folder_id = NULL`).
+   */
+  deleteFolder(id: string): boolean {
+    let deleted = false;
+    withTransaction(this.db, () => {
+      this.db.prepare('UPDATE workout_plans SET folder_id = NULL WHERE folder_id = ?').run(id);
+      const info = this.db.prepare('DELETE FROM workout_folders WHERE id = ?').run(id);
+      deleted = Number(info.changes) > 0;
+    });
+    return deleted;
+  }
+
   listPlans(): WorkoutPlan[] {
     const planRows = this.db
       .prepare('SELECT * FROM workout_plans ORDER BY active DESC, created_at ASC')
@@ -269,6 +357,7 @@ export class WorkoutsRepository {
       subtitle: string;
       active: number;
       active_layer_id: string | null;
+      folder_id: string | null;
       created_at: string;
       updated_at: string;
     }>;
@@ -284,6 +373,7 @@ export class WorkoutsRepository {
       subtitle: p.subtitle,
       active: Boolean(p.active),
       activeLayerId: p.active_layer_id ?? null,
+      folderId: p.folder_id ?? null,
       weekSchedule: scheduleByPlan.get(p.id) ?? {
         seg: null,
         ter: null,
@@ -371,7 +461,7 @@ export class WorkoutsRepository {
       }
       this.db
         .prepare(
-          'INSERT INTO workout_plans (id, name, subtitle, active, active_layer_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+          'INSERT INTO workout_plans (id, name, subtitle, active, active_layer_id, folder_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         )
         .run(
           input.id,
@@ -379,6 +469,7 @@ export class WorkoutsRepository {
           input.subtitle,
           input.active ? 1 : 0,
           input.activeLayerId ?? null,
+          input.folderId ?? null,
           now,
           now
         );
@@ -404,15 +495,17 @@ export class WorkoutsRepository {
       }
       const nextActiveLayerId =
         patch.activeLayerId !== undefined ? patch.activeLayerId : existing.activeLayerId;
+      const nextFolderId = patch.folderId !== undefined ? patch.folderId : existing.folderId;
       this.db
         .prepare(
-          'UPDATE workout_plans SET name = ?, subtitle = ?, active = ?, active_layer_id = ?, updated_at = ? WHERE id = ?'
+          'UPDATE workout_plans SET name = ?, subtitle = ?, active = ?, active_layer_id = ?, folder_id = ?, updated_at = ? WHERE id = ?'
         )
         .run(
           patch.name ?? existing.name,
           patch.subtitle ?? existing.subtitle,
           (patch.active ?? existing.active) ? 1 : 0,
           nextActiveLayerId,
+          nextFolderId,
           now,
           id
         );

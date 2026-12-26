@@ -1,11 +1,12 @@
 import type { DietTemplate, NutritionGoals } from '@meu-espaco/shared';
-import { ArrowLeftRight, CheckCircle2, Plus } from 'lucide-react';
-import { DIET_GOAL_LABELS, type SimulatedDayPreview } from '../../lib/dietHelpers';
+import { ArrowLeftRight, Plus } from 'lucide-react';
+import type { SimulatedDayPreview } from '../../lib/dietHelpers';
 
 export interface DietMacroSummaryCardProps {
   template: DietTemplate;
   goals: NutritionGoals;
   simulatedDayPreview: SimulatedDayPreview | null;
+  readOnly?: boolean;
   onAddMeal: () => void;
   onResetSimulation: () => void;
 }
@@ -18,6 +19,7 @@ export function DietMacroSummaryCard({
   template,
   goals,
   simulatedDayPreview,
+  readOnly = false,
   onAddMeal,
   onResetSimulation,
 }: DietMacroSummaryCardProps) {
@@ -87,36 +89,24 @@ export function DietMacroSummaryCard({
   return (
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-bold text-[var(--text)]">{template.name}</h2>
-            {template.active && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--success)]">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Vigente
-              </span>
-            )}
-            <span className="rounded-full bg-[var(--warn-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--warn)]">
-              {DIET_GOAL_LABELS[template.goalType]}
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-base font-bold text-[var(--text)]">Resumo nutricional diário</h3>
+          {template.currentStageLabel && (
+            <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
+              Etapa: {template.currentStageLabel}
             </span>
-            {template.currentStageLabel && (
-              <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
-                Etapa: {template.currentStageLabel}
-              </span>
-            )}
-          </div>
-          {template.subtitle && (
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">{template.subtitle}</p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onAddMeal}
-          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          Nova refeição
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={onAddMeal}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            Nova refeição
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

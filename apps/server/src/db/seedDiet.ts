@@ -33,9 +33,9 @@ interface DietTemplateSeed {
 }
 
 /**
- * Popula a tabela de alimentos com os 597 itens oficiais da TACO (4ª Ed.),
- * os alimentos complementares com fontes TBCA/Growth e os 4 templates reais de dieta.
- * Quando `forceReset` é true, recria apenas os dados do módulo de dieta.
+ * Popula a tabela de alimentos com os 597 itens oficiais da Tabela TACO (4ª Ed.),
+ * alimentos complementares comuns com fonte TBCA/rótulo oficial e 1 modelo inicial
+ * genérico de dieta cutting para quem inicia uma instância nova.
  */
 export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): boolean {
   const existingFoods = db.prepare('SELECT COUNT(*) as c FROM foods').get() as { c: number };
@@ -65,7 +65,7 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
-    // 1. Official TACO 4th Edition (NEPA/UNICAMP) — 597 Brazilian foods
+    // 1. Tabela TACO 4ª Edição (NEPA/UNICAMP) — 597 alimentos oficiais
     for (const item of tacoItems) {
       insFood.run(
         `taco_${item.tacoId}`,
@@ -85,7 +85,7 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
       );
     }
 
-    // 2. Complementary daily foods not in TACO — verified against TBCA (USP/FCF) & official labels
+    // 2. Alimentos complementares usuais com fonte oficial TBCA (USP/FCF) e rótulo
     insFood.run(
       'food_ovo_mexido_tbca',
       'Ovo de galinha, inteiro, mexido (sem óleo)',
@@ -147,7 +147,7 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
       0.2,
       1.31,
       50,
-      '50g (equiv. 100g arroz)',
+      '50g',
       'Fonte: TBCA (USP/FCF) — Registro BRC0906B (Tapioca sem manteiga/recheio)'
     );
     insFood.run(
@@ -168,7 +168,7 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
     );
     insFood.run(
       'food_whey_conc',
-      'Whey Protein Concentrado 80% (Top Whey)',
+      'Whey Protein Concentrado 80%',
       'Suplementos',
       'custom',
       null,
@@ -179,271 +179,83 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
       0,
       180,
       30,
-      '1 dose (30g = 23g prot)',
-      'Fonte: Rótulo oficial Growth Supplements — Top Whey Concentrado 80% (sabores)'
+      '1 dose (30g)',
+      'Fonte: Rótulo oficial de fabricante — Whey Protein Concentrado 80% padrão'
     );
 
-    // Food IDs used in your 4 real diets (TACO UNICAMP + TBCA USP + Growth)
-    const OVO = 'food_ovo_mexido_tbca'; // TBCA USP (4 ovos = 200g)
-    const PAO_FORMA = 'food_pao_forma_trad_tbca'; // TBCA USP BRC0003A (2 fatias = 50g)
-    const MUCARELA = 'taco_463'; // TACO #463 — Queijo, mozarela
-    const REQUEIJAO_LIGHT = 'food_requeijao_light'; // TBCA USP BRC0040N
-    const TAPIOCA = 'food_tapioca_goma'; // TBCA USP BRC0906B
+    const OVO = 'food_ovo_mexido_tbca';
+    const PAO_FORMA = 'food_pao_forma_trad_tbca';
+    const REQUEIJAO_LIGHT = 'food_requeijao_light';
     const ARROZ = 'taco_3'; // TACO #3 — Arroz, tipo 1, cozido
     const FEIJAO = 'taco_561'; // TACO #561 — Feijão, carioca, cozido
     const FRANGO = 'taco_410'; // TACO #410 — Frango, peito, sem pele, grelhado
     const IOGURTE = 'taco_449'; // TACO #449 — Iogurte, natural, desnatado
-    const WHEY = 'food_whey_conc'; // Rótulo oficial Growth Supplements
+    const WHEY = 'food_whey_conc';
     const AVEIA = 'taco_7'; // TACO #7 — Aveia, flocos, crua
-    const MAMAO = 'taco_225'; // TACO #225 — Mamão, Formosa, cru
+    const BANANA = 'taco_179'; // TACO #179 — Banana, nanica, crua
     const MACA = 'taco_222'; // TACO #222 — Maçã, Fuji, com casca, crua
-    const ABACAXI = 'taco_164'; // TACO #164 — Abacaxi, cru
-    const BANANA_NANICA = 'taco_179'; // TACO #179 — Banana, nanica, crua
 
-    const REAL_DIETS: DietTemplateSeed[] = [
-      {
-        id: 'dt_cutting_1',
-        name: 'Dieta Cutting 1',
-        subtitle: 'Protocolo base de cutting — 4 refeições',
-        goalType: 'cutting',
-        color: '#e67c00',
-        notes: 'Salada e vegetais à vontade na Refeição 2 e Refeição 4.',
-        meals: [
-          {
-            id: 'dm_c1_r1',
-            name: 'Refeição 1',
-            suggestedTime: '07:10',
-            notes: '4 ovos mexidos + 2 fatias pão de forma + muçarela + requeijão light',
-            items: [
-              { foodId: OVO, grams: 200, notes: '4 ovos inteiros mexidos' },
-              { foodId: PAO_FORMA, grams: 50, notes: '2 fatias de pão de forma' },
-              { foodId: MUCARELA, grams: 20 },
-              { foodId: REQUEIJAO_LIGHT, grams: 20 },
-            ],
-          },
-          {
-            id: 'dm_c1_r2',
-            name: 'Refeição 2',
-            suggestedTime: '12:00',
-            notes: 'Salada e vegetais à vontade',
-            items: [
-              { foodId: ARROZ, grams: 100 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 160 },
-            ],
-          },
-          {
-            id: 'dm_c1_r3',
-            name: 'Refeição 3',
-            suggestedTime: '15:00',
-            notes: 'Iogurte + whey + aveia + frutas',
-            items: [
-              { foodId: IOGURTE, grams: 160 },
-              { foodId: WHEY, grams: 40 },
-              { foodId: AVEIA, grams: 20 },
-              { foodId: MAMAO, grams: 100 },
-              { foodId: MACA, grams: 100 },
-            ],
-          },
-          {
-            id: 'dm_c1_r4',
-            name: 'Refeição 4',
-            suggestedTime: '19:00',
-            notes: 'Salada e vegetais à vontade',
-            items: [
-              { foodId: ARROZ, grams: 200 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 200 },
-              { foodId: ABACAXI, grams: 100 },
-            ],
-          },
-        ],
-      },
-      {
-        id: 'dt_cutting_inc1',
-        name: 'Cutting 1 — Incremento 1',
-        subtitle: '+100g arroz na Refeição 2 e +1 banana nanica (100g) na Refeição 3',
-        goalType: 'reverse',
-        color: '#00897b',
-        notes: 'Primeiro incremento calórico em cima da Dieta Cutting 1.',
-        meals: [
-          {
-            id: 'dm_i1_r1',
-            name: 'Refeição 1',
-            suggestedTime: '07:10',
-            notes: '4 ovos mexidos + 2 fatias pão de forma + muçarela + requeijão light',
-            items: [
-              { foodId: OVO, grams: 200, notes: '4 ovos inteiros mexidos' },
-              { foodId: PAO_FORMA, grams: 50, notes: '2 fatias de pão de forma' },
-              { foodId: MUCARELA, grams: 20 },
-              { foodId: REQUEIJAO_LIGHT, grams: 20 },
-            ],
-          },
-          {
-            id: 'dm_i1_r2',
-            name: 'Refeição 2',
-            suggestedTime: '12:00',
-            notes: 'Salada e vegetais à vontade (+100g arroz)',
-            items: [
-              { foodId: ARROZ, grams: 200 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 160 },
-            ],
-          },
-          {
-            id: 'dm_i1_r3',
-            name: 'Refeição 3',
-            suggestedTime: '15:00',
-            notes: '+1 banana nanica (100g)',
-            items: [
-              { foodId: IOGURTE, grams: 160 },
-              { foodId: WHEY, grams: 40 },
-              { foodId: AVEIA, grams: 20 },
-              { foodId: MAMAO, grams: 100 },
-              { foodId: MACA, grams: 100 },
-              { foodId: BANANA_NANICA, grams: 100 },
-            ],
-          },
-          {
-            id: 'dm_i1_r4',
-            name: 'Refeição 4',
-            suggestedTime: '19:00',
-            notes: 'Salada e vegetais à vontade',
-            items: [
-              { foodId: ARROZ, grams: 200 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 200 },
-              { foodId: ABACAXI, grams: 100 },
-            ],
-          },
-        ],
-      },
-      {
-        id: 'dt_redist_prot',
-        name: 'Redistribuição de Proteína',
-        subtitle: 'Mais carboidrato (tapioca + aveia + banana) e ajuste de proteína (120g frango / 30g whey)',
-        goalType: 'reverse',
-        color: '#1a73e8',
-        notes: 'Salada e vegetais à vontade na Refeição 2 e Refeição 4.',
-        meals: [
-          {
-            id: 'dm_rp_r1',
-            name: 'Refeição 1',
-            suggestedTime: '07:10',
-            notes: '4 ovos + 2 fatias pão + muçarela + 40g tapioca + requeijão light',
-            items: [
-              { foodId: OVO, grams: 200, notes: '4 ovos inteiros mexidos' },
-              { foodId: PAO_FORMA, grams: 50, notes: '2 fatias de pão de forma' },
-              { foodId: MUCARELA, grams: 20 },
-              { foodId: TAPIOCA, grams: 40 },
-              { foodId: REQUEIJAO_LIGHT, grams: 20 },
-            ],
-          },
-          {
-            id: 'dm_rp_r2',
-            name: 'Refeição 2',
-            suggestedTime: '12:00',
-            notes: 'Salada e vegetais à vontade',
-            items: [
-              { foodId: ARROZ, grams: 200 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 120 },
-            ],
-          },
-          {
-            id: 'dm_rp_r3',
-            name: 'Refeição 3',
-            suggestedTime: '15:00',
-            notes: 'Iogurte + 30g whey + 40g aveia + mamão + maçã + banana',
-            items: [
-              { foodId: IOGURTE, grams: 160 },
-              { foodId: WHEY, grams: 30 },
-              { foodId: AVEIA, grams: 40 },
-              { foodId: MAMAO, grams: 100 },
-              { foodId: MACA, grams: 100 },
-              { foodId: BANANA_NANICA, grams: 100 },
-            ],
-          },
-          {
-            id: 'dm_rp_r4',
-            name: 'Refeição 4',
-            suggestedTime: '19:00',
-            notes: 'Salada e vegetais à vontade',
-            items: [
-              { foodId: ARROZ, grams: 200 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 120 },
-              { foodId: ABACAXI, grams: 100 },
-            ],
-          },
-        ],
-      },
-      {
-        id: 'dt_inc2',
-        name: 'Reverse — Incremento 2',
-        subtitle: 'Sobre Redistribuição de Proteína: +50g arroz Ref 2 (250g) e +100g arroz Ref 4 (300g)',
-        goalType: 'reverse',
-        color: '#7c3aed',
-        notes: 'Salada e vegetais à vontade na Refeição 2 e Refeição 4.',
-        meals: [
-          {
-            id: 'dm_i2_r1',
-            name: 'Refeição 1',
-            suggestedTime: '07:10',
-            notes: '4 ovos + 2 fatias pão + muçarela + 40g tapioca + requeijão light',
-            items: [
-              { foodId: OVO, grams: 200, notes: '4 ovos inteiros mexidos' },
-              { foodId: PAO_FORMA, grams: 50, notes: '2 fatias de pão de forma' },
-              { foodId: MUCARELA, grams: 20 },
-              { foodId: TAPIOCA, grams: 40 },
-              { foodId: REQUEIJAO_LIGHT, grams: 20 },
-            ],
-          },
-          {
-            id: 'dm_i2_r2',
-            name: 'Refeição 2',
-            suggestedTime: '12:00',
-            notes: 'Salada e vegetais à vontade (+50g arroz)',
-            items: [
-              { foodId: ARROZ, grams: 250 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 120 },
-            ],
-          },
-          {
-            id: 'dm_i2_r3',
-            name: 'Refeição 3',
-            suggestedTime: '15:00',
-            notes: 'Iogurte + 30g whey + 40g aveia + mamão + maçã + banana',
-            items: [
-              { foodId: IOGURTE, grams: 160 },
-              { foodId: WHEY, grams: 30 },
-              { foodId: AVEIA, grams: 40 },
-              { foodId: MAMAO, grams: 100 },
-              { foodId: MACA, grams: 100 },
-              { foodId: BANANA_NANICA, grams: 100 },
-            ],
-          },
-          {
-            id: 'dm_i2_r4',
-            name: 'Refeição 4',
-            suggestedTime: '19:00',
-            notes: 'Salada e vegetais à vontade (+100g arroz)',
-            items: [
-              { foodId: ARROZ, grams: 300 },
-              { foodId: FEIJAO, grams: 100 },
-              { foodId: FRANGO, grams: 120 },
-              { foodId: ABACAXI, grams: 100 },
-            ],
-          },
-        ],
-      },
-    ];
+    const STARTER_DIET: DietTemplateSeed = {
+      id: 'dt_cutting_base',
+      name: 'Dieta Cutting Base (Exemplo)',
+      subtitle: 'Modelo inicial de referência (4 refeições) — ajuste quantidades ou crie progressões',
+      goalType: 'cutting',
+      color: '#e67c00',
+      notes: 'Modelo de exemplo com alimentos TACO/TBCA. Vegetais e salada à vontade no almoço e jantar.',
+      meals: [
+        {
+          id: 'dm_base_r1',
+          name: 'Café da manhã',
+          suggestedTime: '07:30',
+          notes: 'Ovos mexidos + pão de forma + requeijão light',
+          items: [
+            { foodId: OVO, grams: 150, notes: '3 ovos inteiros mexidos' },
+            { foodId: PAO_FORMA, grams: 50, notes: '2 fatias de pão de forma' },
+            { foodId: REQUEIJAO_LIGHT, grams: 20 },
+          ],
+        },
+        {
+          id: 'dm_base_r2',
+          name: 'Almoço',
+          suggestedTime: '12:00',
+          notes: 'Salada e vegetais à vontade',
+          items: [
+            { foodId: ARROZ, grams: 150 },
+            { foodId: FEIJAO, grams: 100 },
+            { foodId: FRANGO, grams: 150 },
+          ],
+        },
+        {
+          id: 'dm_base_r3',
+          name: 'Lanche da tarde',
+          suggestedTime: '16:00',
+          notes: 'Iogurte + whey + aveia + fruta',
+          items: [
+            { foodId: IOGURTE, grams: 160 },
+            { foodId: WHEY, grams: 30 },
+            { foodId: AVEIA, grams: 30 },
+            { foodId: BANANA, grams: 100 },
+          ],
+        },
+        {
+          id: 'dm_base_r4',
+          name: 'Jantar',
+          suggestedTime: '19:30',
+          notes: 'Salada e vegetais à vontade',
+          items: [
+            { foodId: ARROZ, grams: 150 },
+            { foodId: FEIJAO, grams: 100 },
+            { foodId: FRANGO, grams: 150 },
+            { foodId: MACA, grams: 100 },
+          ],
+        },
+      ],
+    };
 
     const insTpl = db.prepare(
       `INSERT INTO diet_templates
-       (id, name, subtitle, goal_type, color, visible, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`
+       (id, name, subtitle, goal_type, color, active, visible, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?, ?)`
     );
     const insMeal = db.prepare(
       `INSERT INTO diet_meals (id, template_id, name, suggested_time, notes, sort_order)
@@ -459,21 +271,29 @@ export function seedDiet(db: Db, tacoDataPath: string, forceReset = false): bool
       (db.prepare('SELECT id FROM foods').all() as Array<{ id: string }>).map((r) => r.id)
     );
 
+    insTpl.run(
+      STARTER_DIET.id,
+      STARTER_DIET.name,
+      STARTER_DIET.subtitle,
+      STARTER_DIET.goalType,
+      STARTER_DIET.color,
+      STARTER_DIET.notes,
+      now,
+      now
+    );
+
     let itemSeq = 0;
-    for (const tpl of REAL_DIETS) {
-      insTpl.run(tpl.id, tpl.name, tpl.subtitle, tpl.goalType, tpl.color, tpl.notes, now, now);
-      tpl.meals.forEach((m, mIdx) => {
-        insMeal.run(m.id, tpl.id, m.name, m.suggestedTime, m.notes, mIdx);
-        m.items.forEach((it, iIdx) => {
-          if (!validFoodIds.has(it.foodId)) return;
-          insItem.run(`dmi_${++itemSeq}`, m.id, it.foodId, it.grams, it.notes ?? '', iIdx);
-        });
+    STARTER_DIET.meals.forEach((m, mIdx) => {
+      insMeal.run(m.id, STARTER_DIET.id, m.name, m.suggestedTime, m.notes, mIdx);
+      m.items.forEach((it, iIdx) => {
+        if (!validFoodIds.has(it.foodId)) return;
+        insItem.run(`dmi_${++itemSeq}`, m.id, it.foodId, it.grams, it.notes ?? '', iIdx);
       });
-    }
+    });
 
     db.prepare(
-      `UPDATE routines SET default_diet_template_id = 'dt_inc2' WHERE default_diet_template_id IS NULL`
-    ).run();
+      `UPDATE routines SET default_diet_template_id = ? WHERE default_diet_template_id IS NULL`
+    ).run(STARTER_DIET.id);
   });
 
   return true;

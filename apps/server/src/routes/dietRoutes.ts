@@ -19,6 +19,12 @@ export function registerDietRoutes(router: Router, ctrl: DietController): void {
   router.put('/api/diet/goals', ctrl.updateGoals);
   router.patch('/api/diet/goals', ctrl.updateGoals);
 
+  router.get('/api/diet/folders', ctrl.listFolders);
+  router.post('/api/diet/folders', ctrl.createFolder);
+  router.patch('/api/diet/folders/:id', ctrl.updateFolder);
+  router.put('/api/diet/folders/:id', ctrl.updateFolder);
+  router.delete('/api/diet/folders/:id', ctrl.deleteFolder);
+
   router.get('/api/diet/templates', ctrl.listTemplates);
   router.post('/api/diet/templates', ctrl.createTemplate);
   router.post('/api/diet/templates/:id/duplicate', ctrl.duplicateTemplate);

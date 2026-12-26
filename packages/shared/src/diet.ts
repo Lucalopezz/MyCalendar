@@ -223,6 +223,26 @@ export const RestoreDietRevisionSchema = z.object({
 });
 export type RestoreDietRevisionInput = z.input<typeof RestoreDietRevisionSchema>;
 
+export const DietFolderSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1),
+  sortOrder: z.number().int().default(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type DietFolder = z.infer<typeof DietFolderSchema>;
+
+export const CreateDietFolderSchema = z.object({
+  name: z.string().trim().min(1),
+});
+export type CreateDietFolderInput = z.input<typeof CreateDietFolderSchema>;
+
+export const UpdateDietFolderSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  sortOrder: z.number().int().optional(),
+});
+export type UpdateDietFolderInput = z.input<typeof UpdateDietFolderSchema>;
+
 export const DietTemplateSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1),
@@ -234,6 +254,7 @@ export const DietTemplateSchema = z.object({
   notes: z.string().default(''),
   currentStageLabel: z.string().default(''),
   activeRevisionId: z.string().nullable().default(null),
+  folderId: z.string().nullable().default(null),
   meals: z.array(DietMealSchema),
   totals: NutrientsSchema,
   perKg: DietPerKgSchema,
@@ -252,6 +273,7 @@ export const CreateDietTemplateSchema = z.object({
   visible: z.boolean().optional().default(true),
   notes: z.string().optional().default(''),
   currentStageLabel: z.string().optional().default(''),
+  folderId: z.string().nullable().optional().default(null),
   meals: z.array(UpsertDietMealSchema).optional().default([]),
 });
 export type CreateDietTemplateInput = z.input<typeof CreateDietTemplateSchema>;
@@ -266,6 +288,7 @@ export const UpdateDietTemplateSchema = z.object({
   notes: z.string().optional(),
   currentStageLabel: z.string().optional(),
   activeRevisionId: z.string().nullable().optional(),
+  folderId: z.string().nullable().optional(),
   meals: z.array(UpsertDietMealSchema).optional(),
 });
 export type UpdateDietTemplateInput = z.input<typeof UpdateDietTemplateSchema>;

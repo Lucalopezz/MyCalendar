@@ -417,6 +417,33 @@ const MIGRATIONS: Migration[] = [
       ALTER TABLE diet_templates ADD COLUMN active_revision_id TEXT;
     `,
   },
+  {
+    version: 9,
+    name: '009_folders_workouts_and_diet',
+    sql: `
+      CREATE TABLE IF NOT EXISTS workout_folders (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      ALTER TABLE workout_plans ADD COLUMN folder_id TEXT REFERENCES workout_folders(id) ON DELETE SET NULL;
+      CREATE INDEX IF NOT EXISTS idx_workout_plans_folder ON workout_plans(folder_id);
+
+      CREATE TABLE IF NOT EXISTS diet_folders (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      ALTER TABLE diet_templates ADD COLUMN folder_id TEXT REFERENCES diet_folders(id) ON DELETE SET NULL;
+      CREATE INDEX IF NOT EXISTS idx_diet_templates_folder ON diet_templates(folder_id);
+    `,
+  },
 ];
 
 /**

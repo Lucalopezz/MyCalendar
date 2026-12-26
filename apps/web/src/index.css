@@ -18,6 +18,8 @@
   --danger-soft: #fdecec;
   --success: #0b8043;
   --success-soft: #e6f4ea;
+  --success-solid: #0f8a48;
+  --success-solid-hover: #0b703a;
   --warn: #c76b00;
   --warn-soft: #fff4e0;
   --hour-h: 62px;
@@ -42,6 +44,8 @@
   --danger-soft: rgba(245, 138, 138, 0.16);
   --success: #6fd396;
   --success-soft: rgba(111, 211, 150, 0.16);
+  --success-solid: #15803d;
+  --success-solid-hover: #16a34a;
   --warn: #f8c662;
   --warn-soft: rgba(248, 198, 98, 0.16);
 }
