@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   CalendarSettings,
   CalendarState,
+  CreateDietFolderInput,
   CreateDietProgressionInput,
   CreateDietTemplateInput,
   CreateExerciseInput,
   CreateFoodInput,
   CreateRecipeInput,
   CreateWeightLogInput,
+  CreateWorkoutFolderInput,
   CreateWorkoutLayerInput,
   CreateWorkoutPlanInput,
   CreateWorkoutSessionInput,
+  DietFolder,
   DietTemplate,
   Exercise,
   Food,
@@ -25,6 +28,7 @@ import type {
   Routine,
   UnifiedDayView,
   UnifiedWeekOverview,
+  UpdateDietFolderInput,
   UpdateDietTemplateInput,
   UpdateExerciseInput,
   UpdateFoodInput,
@@ -36,12 +40,14 @@ import type {
   UpdateUserProfileInput,
   UpdateWeekDayIntegrationInput,
   UpdateWeightLogInput,
+  UpdateWorkoutFolderInput,
   UpdateWorkoutLayerInput,
   UpdateWorkoutPlanInput,
   UpdateWorkoutSessionInput,
   UserProfile,
   WeekDayKey,
   WeightHistoryResponse,
+  WorkoutFolder,
   WorkoutPlanWithVolume,
   WorkoutSession,
   WorkoutVolumeLayer,
@@ -139,6 +145,19 @@ export const workoutsApi = {
     }),
   deleteExercise: (id: string) =>
     api<DeletedResponse>(`/api/workouts/exercises/${id}`, { method: 'DELETE' }),
+  listFolders: () => api<WorkoutFolder[]>('/api/workouts/folders'),
+  createFolder: (payload: CreateWorkoutFolderInput) =>
+    api<WorkoutFolder>('/api/workouts/folders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateFolder: (id: string, payload: UpdateWorkoutFolderInput) =>
+    api<WorkoutFolder>(`/api/workouts/folders/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteFolder: (id: string) =>
+    api<DeletedResponse>(`/api/workouts/folders/${id}`, { method: 'DELETE' }),
   listPlans: () => api<WorkoutPlanWithVolume[]>('/api/workouts/plans'),
   createPlan: (payload: CreateWorkoutPlanInput) =>
     api<WorkoutPlanWithVolume>('/api/workouts/plans', {
@@ -210,6 +229,19 @@ export const dietApi = {
   getGoals: () => api<NutritionGoals>('/api/diet/goals'),
   updateGoals: (patch: UpdateNutritionGoalsInput) =>
     api<NutritionGoals>('/api/diet/goals', { method: 'PUT', body: JSON.stringify(patch) }),
+  listFolders: () => api<DietFolder[]>('/api/diet/folders'),
+  createFolder: (payload: CreateDietFolderInput) =>
+    api<DietFolder>('/api/diet/folders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateFolder: (id: string, payload: UpdateDietFolderInput) =>
+    api<DietFolder>(`/api/diet/folders/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteFolder: (id: string) =>
+    api<DeletedResponse>(`/api/diet/folders/${id}`, { method: 'DELETE' }),
   listTemplates: () => api<DietTemplate[]>('/api/diet/templates'),
   createTemplate: (payload: CreateDietTemplateInput) =>
     api<DietTemplate>('/api/diet/templates', { method: 'POST', body: JSON.stringify(payload) }),
