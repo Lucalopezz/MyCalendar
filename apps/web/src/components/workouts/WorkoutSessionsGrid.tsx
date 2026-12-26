@@ -1,4 +1,4 @@
-import type { WorkoutSession } from '@meu-espaco/shared';
+import type { PlanVolumeSummary, WorkoutSession } from '@meu-espaco/shared';
 import { Pencil, Plus } from 'lucide-react';
 import type { WorkoutPlanWithVolume } from '../../lib/api';
 import type { EffectiveWorkoutSession } from '../../lib/workoutLayers';
@@ -6,16 +6,18 @@ import type { EffectiveWorkoutSession } from '../../lib/workoutLayers';
 export interface WorkoutSessionsGridProps {
   plan: WorkoutPlanWithVolume;
   effectiveSessions: EffectiveWorkoutSession[];
+  viewedVolume: PlanVolumeSummary;
   onCreateSession: () => void;
   onEditSession: (session: WorkoutSession | null) => void;
 }
 
 /**
- * Grade de sessões do plano de treino com destaque visual dos deltas aplicados pela camada ativa.
+ * Grade de sessões do plano de treino com destaque visual dos deltas aplicados pela camada visualizada.
  */
 export function WorkoutSessionsGrid({
   plan,
   effectiveSessions,
+  viewedVolume,
   onCreateSession,
   onEditSession,
 }: WorkoutSessionsGridProps) {
@@ -43,7 +45,7 @@ export function WorkoutSessionsGrid({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {effectiveSessions.map((s) => {
             const rawSession = plan.sessions.find((orig) => orig.id === s.id) ?? null;
-            const sessionVol = plan.volume.bySession.find((x) => x.sessionId === s.id);
+            const sessionVol = viewedVolume.bySession.find((x) => x.sessionId === s.id);
             const deltaSets = s.effectiveTotalSets - s.baseTotalSets;
             return (
               <div

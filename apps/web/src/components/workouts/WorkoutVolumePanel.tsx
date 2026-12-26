@@ -1,4 +1,4 @@
-import type { WorkoutVolumeLayer } from '@meu-espaco/shared';
+import type { PlanVolumeSummary, WorkoutVolumeLayer } from '@meu-espaco/shared';
 import type { WorkoutPlanWithVolume } from '../../lib/api';
 import {
   WORKOUT_REGION_LABELS,
@@ -8,17 +8,19 @@ import {
 
 export interface WorkoutVolumePanelProps {
   plan: WorkoutPlanWithVolume;
-  activeLayer: WorkoutVolumeLayer | null;
+  viewedLayer: WorkoutVolumeLayer | null;
+  viewedVolume: PlanVolumeSummary;
   volumeMode: WorkoutVolumeMode;
 }
 
 /**
  * Painel lateral de análise de volume semanal por grupamento muscular,
- * comparando séries efetivas contra as faixas-alvo e a Camada 1 (Base).
+ * comparando séries efetivas da camada visualizada contra as faixas-alvo e a Camada 1 (Base).
  */
 export function WorkoutVolumePanel({
   plan,
-  activeLayer,
+  viewedLayer,
+  viewedVolume,
   volumeMode,
 }: WorkoutVolumePanelProps) {
   return (
@@ -30,16 +32,16 @@ export function WorkoutVolumePanel({
             {volumeMode === 'fractional'
               ? 'Séries diretas (1.0) + sinergistas (0.5 padrão)'
               : 'Apenas séries diretas no músculo primário'}
-            {activeLayer ? ` · ${activeLayer.name}` : ' · Camada 1 (Base)'}
+            {viewedLayer ? ` · ${viewedLayer.name}` : ' · Camada 1 (Base)'}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
-          {plan.volume.totalDirectSets} séries/sem
+          {viewedVolume.totalDirectSets} séries/sem
         </span>
       </div>
 
       {(['upper', 'lower', 'core'] as const).map((region) => {
-        const entries = plan.volume.byMuscle.filter((m) => m.region === region);
+        const entries = viewedVolume.byMuscle.filter((m) => m.region === region);
         return (
           <div key={region} className="space-y-3">
             <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
