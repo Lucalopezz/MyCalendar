@@ -62,16 +62,24 @@ export class CalendarService {
       ...this.repo.getSettings(),
       ...(body.settings ?? {}),
     };
-    const routines: Routine[] = body.routines.map((r) => ({
-      id: r.id || makeId('rt'),
-      name: r.name.trim() || 'Rotina',
-      subtitle: (r.subtitle ?? '').trim(),
-      color: r.color || '#1a73e8',
-      visible: r.visible !== false,
-      dayType: r.dayType ?? 'custom',
-      defaultDietTemplateId: r.defaultDietTemplateId ?? null,
-      blocks: (r.blocks ?? []).map(normalizeBlock),
-    }));
+    const existingRoutinesById = new Map(this.repo.listRoutines().map((r) => [r.id, r]));
+    const routines: Routine[] = body.routines.map((r) => {
+      const id = r.id || makeId('rt');
+      const prev = existingRoutinesById.get(id);
+      return {
+        id,
+        name: r.name.trim() || 'Rotina',
+        subtitle: (r.subtitle ?? '').trim(),
+        color: r.color || '#1a73e8',
+        visible: r.visible !== false,
+        dayType: r.dayType ?? prev?.dayType ?? 'custom',
+        defaultDietTemplateId:
+          r.defaultDietTemplateId !== undefined
+            ? r.defaultDietTemplateId
+            : (prev?.defaultDietTemplateId ?? null),
+        blocks: (r.blocks ?? []).map(normalizeBlock),
+      };
+    });
     const taskBank: TaskBankItem[] = (body.taskBank ?? []).map((t) => ({
       id: t.id || makeId('tsk'),
       title: t.title.trim() || 'Tarefa',
